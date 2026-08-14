@@ -1,0 +1,28 @@
+[project]
+name = "chokoberry-telegram-shop"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "aiogram==3.29.1",
+    "alembic==1.18.5",
+    "asyncpg==0.31.0",
+    "dishka>=1.10.1",
+    "fastapi[standard]==0.139.0",
+    "greenlet>=3.5.3",
+    "httpx==0.28.1",
+    "passlib[bcrypt]==1.7.4",
+    "pydantic==2.13.4",
+    "pydantic-settings==2.14.2",
+    "pytest==9.1.1",
+    "pytest-asyncio==1.4.0",
+    "python-jose[cryptography]==3.5.0",
+    "python-multipart==0.0.32",
+    "sqlalchemy==2.0.51",
+    "sqlmodel>=0.0.39",
+    "telegram-webapp-auth==3.2.1",
+    "ty-extensions>=0.1.0",
+    "typing-extensions>=4.16.0",
+    "uvicorn[standard]==0.51.0",
+]

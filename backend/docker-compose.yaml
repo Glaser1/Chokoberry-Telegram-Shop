@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16
+    container_name: postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB__PG__USER}
+      POSTGRES_PASSWORD: ${DB__PG__PASSWORD}
+      POSTGRES_DB: ${DB__PG__NAME}
+    ports:
+      - "${DB__PG__PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
