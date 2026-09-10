@@ -1,0 +1,16 @@
+node_modules
+dist
+.git
+.env
+.env.*
+.DS_Store
+.ruff_cache
+.pytest_cache
+.venv
+.gitignore
+.python-version
+items_data.json
+pyproject.toml
+specs.md
+test.py
+uv.lock

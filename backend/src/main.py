@@ -1,24 +1,46 @@
+import typing
+
+import uvicorn
+from aiogram import Bot
+from aiogram.types import Update
 from dishka import FromDishka, make_async_container
 from dishka.integrations.fastapi import FastapiProvider, inject, setup_dishka
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.concurrency import asynccontextmanager
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import text
-from pydantic import BaseModel
 
-from src.config import Config
-from src.controllers import auth_router, products_router
+from src.bot import create_bot
+from src.config import Config, S3Config, config
+from src.controllers import (
+    admin_router,
+    auth_router,
+    carts_router,
+    orders_router,
+    products_router,
+)
+from src.infrastructure import logger
 from src.ioc import AppProvider
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup logic
-    print("Application starting up...")
-    yield
-    # Shutdown logic
-    print("Application shutting down...")
+    logger.info("Application starting up")
+
+    try:
+        await dp.emit_startup(bot=bot)
+
+        yield
+    finally:
+        # Shutdown logic
+
+        await dp.emit_shutdown(bot=bot)
+        await bot.session.close()
+
+    logger.info("Application shutting down")
 
 
 class Healthcheck(BaseModel):
@@ -29,23 +51,35 @@ class DBReady(BaseModel):
     status: str = "DB is ready"
 
 
-app = FastAPI(lifespan=lifespan)
-app.include_router(auth_router)
-app.include_router(products_router)
+# STATIC_DIR = Path.cwd() / "static"
 
-config = Config()
+
+app = FastAPI(lifespan=lifespan)
+# app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+app.include_router(auth_router, prefix="/api")
+app.include_router(products_router, prefix="/api")
+app.include_router(carts_router, prefix="/api")
+app.include_router(orders_router, prefix="/api")
+app.include_router(admin_router, prefix="/api")
+
+bot, dp = create_bot(config)
+
 container = make_async_container(
     AppProvider(),
     FastapiProvider(),
     context={
         Config: config,
+        S3Config: config.s3,
+        Bot: bot,
     },
 )
 setup_dishka(container, app)
 
 
 app.add_middleware(
-    CORSMiddleware,
+    typing.cast(typing.Any, CORSMiddleware),
     allow_origins=[
         "*",
     ],
@@ -66,7 +100,10 @@ async def db_ready(async_session: FromDishka[AsyncSession]) -> dict[str, str]:
         await async_session.execute(text("SELECT 1"))
         return {"status": "DB is ready"}
     except Exception as e:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"Database connection failed: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Database connection failed: {e}",
+        )
 
 
 @app.get(
@@ -76,3 +113,18 @@ async def db_ready(async_session: FromDishka[AsyncSession]) -> dict[str, str]:
 )
 async def healthcheck() -> dict[str, str]:
     return {"status": "OK"}
+
+
+@app.post(config.app.webhook_path)
+async def telegram_webhook(request: Request):
+    data = await request.json()
+    update = Update.model_validate(data, context={"bot": bot})
+    return await dp.feed_update(bot=bot, update=update)
+
+
+if __name__ == "__main__":
+    uvicorn.run(
+        app=app,
+        host=config.app.host,
+        port=config.app.port,
+    )

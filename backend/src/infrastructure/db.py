@@ -19,7 +19,9 @@ def new_engine(db_config: "DatabaseConfig") -> "AsyncEngine":
     )
 
 
-def new_async_session_maker(async_engine: "AsyncEngine") -> async_sessionmaker[AsyncSession]:
+def new_async_session_maker(
+    async_engine: "AsyncEngine",
+) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(
         bind=async_engine,
         class_=AsyncSession,

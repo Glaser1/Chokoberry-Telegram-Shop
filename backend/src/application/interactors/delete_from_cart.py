@@ -1,21 +1,26 @@
 from src.application import interfaces
-from src.domain.entities import Cart, CartWithId, CartItem
-from src.application.dto import CartWithIdDTO
+from src.application.dto import DeleteCartItemCommand
+from src.domain.entities import Cart, CartItemDelete
 
 
 class DeleteCartItemInteractor:
     def __init__(
         self,
         deleter: interfaces.CartItemDeleter,
+        trx_manager: interfaces.TransactionManagerAsync,
     ) -> None:
         self._item_deleter = deleter
+        self._trx_manager = trx_manager
 
-    async def __call__(self, dto: CartWithIdDTO, item_id: int) -> Cart | None:
-        cart_to_delete_from = CartWithId(
-            id=dto.id,
-            user_id=dto.user_id,
-            cart_items=[
-                CartItem(cart_id=dto.id, product_id=item.product_id, amount=item.amount) for item in dto.cart_items
-            ],
+    async def __call__(
+        self,
+        command: DeleteCartItemCommand,
+    ) -> Cart | None:
+        delete_cart_item_command = CartItemDelete(
+            cart_id=command.cart_id,
+            product_id=command.product_id,
+            amount=command.amount,
         )
-        return await self._item_deleter.delete_item_from_cart(cart_to_delete_from, item_id)
+        cart = await self._item_deleter.delete_item_from_cart(delete_cart_item_command)
+        await self._trx_manager.commit()
+        return cart

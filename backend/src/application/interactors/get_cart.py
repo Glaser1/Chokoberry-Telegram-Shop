@@ -1,5 +1,5 @@
 from src.application import interfaces
-from src.domain.entities import CartWithId
+from src.domain.entities import Cart
 
 
 class GetCartInteractor:
@@ -9,5 +9,5 @@ class GetCartInteractor:
     ) -> None:
         self._reader = reader
 
-    async def __call__(self, user_id: int) -> CartWithId | None:
+    async def __call__(self, user_id: int) -> Cart | None:
         return await self._reader.get(user_id)

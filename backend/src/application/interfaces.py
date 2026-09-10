@@ -1,46 +1,56 @@
 from abc import abstractmethod
 from typing import Protocol
 
-from src.domain.entities import Product, TgUser, Cart, CartWithId
+from src.domain.entities import (
+    Cart,
+    CartDelete,
+    CartItemDelete,
+    Order,
+    OrderStatus,
+    PaymentMethod,
+    Product,
+    TgUser,
+    UploadedImage,
+)
 
 
-class CartsReader(Protocol):
-    @abstractmethod
-    async def get(self) -> list[Cart]: ...
+class TransactionManagerAsync(Protocol):
+    async def commit(self) -> None: ...
 
 
 class CartReader(Protocol):
     @abstractmethod
-    async def get(self, cart_id: int) -> CartWithId | None: ...
+    async def get(self, user_id: int) -> Cart | None: ...
 
 
 class CartSaver(Protocol):
     @abstractmethod
-    async def save(self, cart: Cart) -> None: ...
+    async def save(self, cart: Cart) -> Cart: ...
 
 
 class CartUpdater(Protocol):
     @abstractmethod
     async def update(
         self,
-        cart: CartWithId,
-        product_id: int,
-    ) -> None: ...
+        cart: Cart,
+    ) -> Cart | None: ...
 
 
 class CartDeleter(Protocol):
     @abstractmethod
-    async def delete(self, cart: CartWithId) -> None: ...
+    async def delete(self, delete_cart_command: CartDelete) -> None: ...
 
 
 class CartItemDeleter(Protocol):
     @abstractmethod
-    async def delete_item_from_cart(self, cart: CartWithId, item_id: int) -> None: ...
+    async def delete_item_from_cart(
+        self, delete_cart_item_command: CartItemDelete
+    ) -> Cart | None: ...
 
 
 class ProductsReader(Protocol):
     @abstractmethod
-    async def get(self) -> list[Product] | None: ...
+    async def get(self) -> list[Product]: ...
 
 
 class ProductReader(Protocol):
@@ -60,25 +70,51 @@ class UserReader(Protocol):
 
 class UserUpdater(Protocol):
     @abstractmethod
-    async def update(self, user: TgUser, username: str) -> None: ...
+    async def update(self, user: TgUser) -> None: ...
 
 
-class DBSessionAsync(Protocol):
+class OrderReader(Protocol):
     @abstractmethod
-    async def commit(self) -> None: ...
+    async def get_by_id(self, order_id: int) -> Order | None: ...
 
+
+class OrdersReader(Protocol):
     @abstractmethod
-    async def rollback(self) -> None: ...
+    async def get_orders(self, status: OrderStatus | None) -> list[Order]: ...
 
+
+class OrderSaver(Protocol):
     @abstractmethod
-    async def add(self) -> None: ...
+    async def save(self, order: Order) -> Order: ...
 
+
+class OrderStatusSetter(Protocol):
     @abstractmethod
-    async def refresh(self) -> None: ...
-
-    # @abstractmethod
-    # async def flush(self) -> None: ...
+    async def set_status(self, order_id: int, status: OrderStatus) -> Order | None: ...
 
 
-class TransactionManagerAsync(Protocol):
-    async def commit(self) -> None: ...
+class OrderPaymentMethodSetter(Protocol):
+    @abstractmethod
+    async def set_payment_method(
+        self, order_id: int, payment_method: PaymentMethod
+    ) -> Order | None: ...
+
+
+class OrderStatusUpdater(Protocol):
+    @abstractmethod
+    async def update_status(self, order_id: int) -> Order | None: ...
+
+
+class ProductSaver(Protocol):
+    @abstractmethod
+    async def save(self, product: Product) -> Product: ...
+
+
+class S3ImageSaver(Protocol):
+    @abstractmethod
+    async def save(self, image: UploadedImage) -> str: ...
+
+
+class OrderCreatedNotifier(Protocol):
+    @abstractmethod
+    async def notify(self, order: Order) -> None: ...

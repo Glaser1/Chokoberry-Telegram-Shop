@@ -1,25 +1,7 @@
 from dataclasses import dataclass
+from typing import Any, BinaryIO
 
-
-@dataclass(slots=True)
-class NewProduct:
-    name: str
-    description: str
-    price: int
-    ingredients: str
-    image_url: str | None = None
-
-
-# @dataclass(slots=True)
-# class NewIngredient:
-#     name: str
-#     products: list[str]
-
-
-# @dataclass(slots=True)
-# class NewProductIngredientLink:
-#     ingredient_id: int
-#     product_id: int
+from src.domain import PaymentMethod
 
 
 @dataclass(slots=True)
@@ -37,7 +19,7 @@ class NewOrder:
     total_price: int
     order_items: list[NewOrderItem]
     user_id: int | None = None
-    customer_tg_user_id: int = 0
+    customer_snapshot_user_id: int = 0
     customer_name: str = ""
     customer_phone: str = ""
     created_at: str = ""
@@ -48,40 +30,60 @@ class NewOrder:
 
 
 @dataclass(slots=True)
-class NewCartItem:
+class CartItem:
     product_id: int
     amount: int = 1
 
 
 @dataclass(slots=True)
-class BaseCart:
-    user_id: int
-    cart_items: list[NewCartItem]
-
-
-@dataclass(slots=True)
-class NewCart(BaseCart):
-    pass
-
-
-@dataclass(slots=True)
-class CartWithIdDTO(BaseCart):
-    id: int
-
-
-@dataclass(slots=True)
-class UpdateCart(CartWithIdDTO):
-    pass
-
-
-@dataclass(slots=True)
-class NewTgUser:
+class TelegramAuthDTO:
     tg_user_id: int
     username: str | None = None
-    phone: str | None = None
 
 
 @dataclass(slots=True)
-class NewWebAppUser:
-    id: int
-    username: str
+class AddCartItemCommand:
+    user_id: int
+    product_id: int
+    amount: int = 1
+
+
+@dataclass(slots=True)
+class DeleteCartCommand:
+    cart_id: int
+
+
+@dataclass(slots=True)
+class DeleteCartItemCommand:
+    cart_id: int
+    product_id: int
+    amount: int = 1
+
+
+@dataclass(slots=True)
+class CreateOrderCommand:
+    user_id: int
+    customer_snapshot_user_id: int
+    customer_name: str
+    customer_phone: str
+    address: str
+    payment_method: PaymentMethod
+    comment: str | None = None
+
+
+@dataclass(slots=True)
+class UploadedImage:
+    file: BinaryIO
+    filename: str
+    content_type: str | None = None
+
+
+@dataclass(slots=True)
+class CreateProduct:
+    name: str
+    description: str
+    price: int
+    ingredients: str
+    weight: str
+    macros: dict[str, Any]
+    image: UploadedImage | None = None

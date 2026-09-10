@@ -1,62 +1,210 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   BadgeCheck,
-  Cherry,
+  ClipboardCheck,
+  Clock3,
+  LoaderCircle,
+  Maximize2,
   Minus,
   Plus,
   RefreshCw,
   Send,
   ShoppingBag,
   Sparkles,
-  UserRound,
+  X,
 } from "lucide-react";
 
-import { AuthResult, authenticateTelegram, checkBackendReady, getApiBaseUrl } from "./api";
+import {
+  AuthResult,
+  Cart,
+  Order,
+  PaymentMethod,
+  Product,
+  addCartItem,
+  authenticateTelegram,
+  checkBackendReady,
+  createOrder,
+  deleteCartItem,
+  getCart,
+  getOrder,
+  getPaymentQrUrl,
+  getProductImageSrc,
+  getProducts,
+  setOrderPaymentMethod,
+} from "./api";
 import { getInitData, getTelegramUser, getTelegramWebApp } from "./telegram";
 
-type Product = {
-  id: number;
-  name: string;
-  description: string;
-  price: number;
-  imageUrl: string;
-  tags: string[];
+const fallbackImages = [
+  "https://images.unsplash.com/photo-1587314168485-3236d6710814?auto=format&fit=crop&w=900&q=85",
+  "https://images.unsplash.com/photo-1601000938259-9e920b2f8fb5?auto=format&fit=crop&w=900&q=85",
+  "https://images.unsplash.com/photo-1511381939415-e44015466834?auto=format&fit=crop&w=900&q=85",
+];
+
+const ACTIVE_ORDER_STORAGE_KEY = "chokoberry.activeOrderId";
+const MOSCOW_TIME_ZONE = "Europe/Moscow";
+const STORE_OPEN_HOUR = 10;
+const STORE_CLOSE_HOUR = 22;
+
+type AppPage = "catalog" | "product" | "checkout" | "order";
+
+const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: "Наличными",
+  bank_transfer: "Банковский перевод",
 };
 
-type CartItem = Product & { quantity: number };
-
-const products: Product[] = [
-  {
-    id: 1,
-    name: "Клубника Classic",
-    description: "Свежая клубника, темный и молочный шоколад, аккуратный декор.",
-    price: 1890,
-    imageUrl:
-      "https://images.unsplash.com/photo-1601000938259-9e920b2f8fb5?auto=format&fit=crop&w=900&q=85",
-    tags: ["12 шт", "хит"],
-  },
-  {
-    id: 2,
-    name: "Berry Gift Box",
-    description: "Подарочный микс ягод в шоколаде с открыткой и лентой.",
-    price: 2490,
-    imageUrl:
-      "https://images.unsplash.com/photo-1587314168485-3236d6710814?auto=format&fit=crop&w=900&q=85",
-    tags: ["подарок", "ассорти"],
-  },
-  {
-    id: 3,
-    name: "Фрукты в шоколаде",
-    description: "Банан, апельсин, клубника и сезонные фрукты в бельгийском шоколаде.",
-    price: 2190,
-    imageUrl:
-      "https://images.unsplash.com/photo-1511381939415-e44015466834?auto=format&fit=crop&w=900&q=85",
-    tags: ["набор", "сезон"],
-  },
-];
+const PAYMENT_METHOD_HINTS: Record<PaymentMethod, string> = {
+  cash: "Оплата курьеру при получении заказа.",
+  bank_transfer: "После подтверждения заказа появится QR для перевода.",
+};
 
 function formatPrice(value: number): string {
   return new Intl.NumberFormat("ru-RU").format(value);
+}
+
+function getProductImage(product: Product): string {
+  return getProductImageSrc(product) ?? fallbackImages[product.id % fallbackImages.length];
+}
+
+function isOrderConfirmed(status: string): boolean {
+  return ["delivering", "completed"].includes(status);
+}
+
+function canShowPaymentQr(status: string, paymentMethod: PaymentMethod): boolean {
+  return paymentMethod === "bank_transfer" && status === "delivering";
+}
+
+function isTerminalOrderStatus(status: string): boolean {
+  return ["cancelled", "completed"].includes(status);
+}
+
+function shouldPollOrder(status: string): boolean {
+  return Boolean(status) && !isTerminalOrderStatus(status);
+}
+
+function getMoscowTimeParts(date: Date): { hour: number; minute: number } {
+  const parts = new Intl.DateTimeFormat("ru-RU", {
+    timeZone: MOSCOW_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const hour = Number(parts.find((part) => part.type === "hour")?.value ?? 0);
+  const minute = Number(parts.find((part) => part.type === "minute")?.value ?? 0);
+
+  return { hour, minute };
+}
+
+function isStoreOpen(date: Date): boolean {
+  const { hour } = getMoscowTimeParts(date);
+  return hour >= STORE_OPEN_HOUR && hour < STORE_CLOSE_HOUR;
+}
+
+function formatMoscowTime(date: Date): string {
+  return new Intl.DateTimeFormat("ru-RU", {
+    timeZone: MOSCOW_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+}
+
+function getStoredActiveOrderId(): number | null {
+  const value = window.localStorage.getItem(ACTIVE_ORDER_STORAGE_KEY);
+
+  if (!value) {
+    return null;
+  }
+
+  const orderId = Number(value);
+  return Number.isInteger(orderId) && orderId > 0 ? orderId : null;
+}
+
+function storeActiveOrderId(orderId: number): void {
+  window.localStorage.setItem(ACTIVE_ORDER_STORAGE_KEY, String(orderId));
+}
+
+function clearStoredActiveOrderId(): void {
+  window.localStorage.removeItem(ACTIVE_ORDER_STORAGE_KEY);
+}
+
+function getPaymentMethodLabel(paymentMethod: PaymentMethod | null | undefined): string {
+  return paymentMethod ? PAYMENT_METHOD_LABELS[paymentMethod] : "Не выбран";
+}
+
+function ChocolateCursor() {
+  const cursorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const pointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+    let animationFrameId = 0;
+
+    function syncCursorMode() {
+      document.documentElement.classList.toggle("chocolate-cursor-enabled", pointerQuery.matches);
+    }
+
+    function handleMouseMove(event: MouseEvent) {
+      if (!pointerQuery.matches || !cursorRef.current) {
+        return;
+      }
+
+      const x = event.clientX;
+      const y = event.clientY;
+
+      window.cancelAnimationFrame(animationFrameId);
+      animationFrameId = window.requestAnimationFrame(() => {
+        cursorRef.current?.style.setProperty("--cursor-x", `${x}px`);
+        cursorRef.current?.style.setProperty("--cursor-y", `${y}px`);
+      });
+    }
+
+    syncCursorMode();
+    window.addEventListener("mousemove", handleMouseMove);
+    pointerQuery.addEventListener("change", syncCursorMode);
+
+    return () => {
+      window.cancelAnimationFrame(animationFrameId);
+      window.removeEventListener("mousemove", handleMouseMove);
+      pointerQuery.removeEventListener("change", syncCursorMode);
+      document.documentElement.classList.remove("chocolate-cursor-enabled");
+    };
+  }, []);
+
+  return (
+    <div className="chocolate-cursor" ref={cursorRef} aria-hidden="true">
+      <svg viewBox="0 0 32 32" focusable="false">
+        <path
+          d="M16.7 5.4c-1.7-1.4-3.7-1.8-5.7-1 1.1 1.2 1.5 2.5 1.2 4 1.6-.8 3.1-1.7 4.5-3z"
+          fill="#2f7f68"
+        />
+        <path
+          d="M16.7 5.4c.8-1.9 2.5-3.1 4.6-3.3.1 2.1-.8 3.8-2.7 5-.4-.7-1.1-1.2-1.9-1.7z"
+          fill="#245f50"
+        />
+        <path
+          d="M17.8 6.8c5.8 1.1 8.8 6.2 7.3 12-1.4 5.4-6.7 10-11.1 9.1-4.5-.9-7.5-7.1-6-12.5 1.6-5.8 5.2-9.5 9.8-8.6z"
+          fill="#cc155f"
+        />
+        <path
+          d="M17.8 6.8c4.3.8 7 3.7 7.6 7.4-1.3-.8-2.7-1-4.1-.4-1.1.5-1.9.4-2.8-.3-1.1-.9-2.5-.8-3.6 0-1 .8-1.8.8-2.9.2-1-.6-2.1-.6-3.2-.1 1.7-4.7 5-7.6 9-6.8z"
+          fill="#623313"
+        />
+        <path
+          d="M12.5 13.5c.8.4 1.6.3 2.4-.2 1.1-.8 2.5-.9 3.6-.1.9.7 1.7.8 2.8.3 1.4-.6 2.8-.4 4.1.4.3 1.5.2 3.1-.2 4.9-.2.9-.6 1.7-1 2.4-.2-.8-.7-1.3-1.3-1.4-.8-.1-1.3.5-1.4 1.7l-.2 2.5c-.8.9-1.7 1.7-2.7 2.3l.1-3.4c0-1.2-.5-1.9-1.3-1.9-.9 0-1.4.7-1.5 1.9l-.1 4.5c-.7.3-1.3.4-1.9.3-1.4-.3-2.7-1-3.7-2.2l.2-3.1c.1-1.2-.4-1.9-1.2-2-.6 0-1.1.4-1.4 1.1-.7-1.9-.9-4-.3-6 .2-.8.4-1.5.7-2.1 1.1-.5 2.2-.5 3.3.1z"
+          fill="#623313"
+        />
+        <g fill="#ffd7e3">
+          <circle cx="12.3" cy="16.7" r=".75" />
+          <circle cx="17" cy="17.3" r=".72" />
+          <circle cx="21" cy="16.6" r=".68" />
+          <circle cx="13.5" cy="22" r=".68" />
+          <circle cx="19.4" cy="23" r=".72" />
+        </g>
+      </svg>
+      <span className="chocolate-cursor-drop drop-one" />
+      <span className="chocolate-cursor-drop drop-two" />
+    </div>
+  );
 }
 
 export function App() {
@@ -65,13 +213,60 @@ export function App() {
   const initData = getInitData();
   const [authResult, setAuthResult] = useState<AuthResult | null>(null);
   const [readyResult, setReadyResult] = useState<AuthResult | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [cart, setCart] = useState<Cart | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [isProductsLoading, setIsProductsLoading] = useState(true);
+  const [pendingProductId, setPendingProductId] = useState<number | null>(null);
+  const [removingProductId, setRemovingProductId] = useState<number | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
+  const [selectedAmount, setSelectedAmount] = useState(1);
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerPhoneError, setCustomerPhoneError] = useState<string | null>(null);
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("bank_transfer");
+  const [orderComment, setOrderComment] = useState("");
+  const [isCreatingOrder, setIsCreatingOrder] = useState(false);
+  const [isRefreshingOrder, setIsRefreshingOrder] = useState(false);
+  const [isUpdatingPaymentMethod, setIsUpdatingPaymentMethod] = useState(false);
+  const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
+  const [currentPage, setCurrentPage] = useState<AppPage>("catalog");
+  const [isProductImageOpen, setIsProductImageOpen] = useState(false);
+  const [currentTime, setCurrentTime] = useState(() => new Date());
+
+  const productsById = useMemo(
+    () => new Map(products.map((product) => [product.id, product])),
+    [products],
+  );
+
+  const selectedProduct = selectedProductId ? productsById.get(selectedProductId) : undefined;
+
+  const cartItems = useMemo(
+    () =>
+      (cart?.items ?? []).map((item) => ({
+        ...item,
+        product: productsById.get(item.product_id),
+      })),
+    [cart, productsById],
+  );
 
   const total = useMemo(
-    () => cart.reduce((sum, item) => sum + item.price * item.quantity, 0),
-    [cart],
+    () =>
+      cartItems.reduce((sum, item) => {
+        return sum + (item.product?.price ?? 0) * item.amount;
+      }, 0),
+    [cartItems],
   );
+
+  const createdOrderStatus = createdOrder?.status.toLowerCase() ?? "";
+  const createdOrderPaymentMethod = createdOrder?.payment_method ?? "cash";
+  const hasActiveOrder = Boolean(createdOrder && !isTerminalOrderStatus(createdOrderStatus));
+  const shouldShowPaymentQr = canShowPaymentQr(createdOrderStatus, createdOrderPaymentMethod);
+  const shouldShowCashPaymentInfo = createdOrderPaymentMethod === "cash" && createdOrderStatus === "delivering";
+  const shouldShowFinalOrderState = ["completed", "cancelled"].includes(createdOrderStatus);
+  const storeIsOpen = isStoreOpen(currentTime);
+  const moscowTime = formatMoscowTime(currentTime);
 
   useEffect(() => {
     webApp?.ready();
@@ -79,166 +274,816 @@ export function App() {
     void checkBackendReady().then(setReadyResult);
   }, [webApp]);
 
-  async function handleAuth() {
-    setIsAuthenticating(true);
-    const result = await authenticateTelegram();
-    setAuthResult(result);
-    setIsAuthenticating(false);
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setCurrentTime(new Date());
+    }, 60_000);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  useEffect(() => {
+    if (!initData || authResult?.ok || isAuthenticating) {
+      return;
+    }
+
+    let isCancelled = false;
+
+    async function authenticateOnStart() {
+      setIsAuthenticating(true);
+      const result = await authenticateTelegram();
+
+      if (isCancelled) {
+        return;
+      }
+
+      setAuthResult(result);
+      setIsAuthenticating(false);
+
+      if (result.ok) {
+        await loadCart();
+        return;
+      }
+
+      setMessage(result.message);
+    }
+
+    void authenticateOnStart();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [authResult, initData, isAuthenticating]);
+
+  useEffect(() => {
+    async function loadProducts() {
+      setIsProductsLoading(true);
+      const result = await getProducts();
+      setIsProductsLoading(false);
+
+      if (result.ok) {
+        setProducts(result.data);
+        setSelectedProductId((currentProductId) => currentProductId ?? result.data[0]?.id ?? null);
+        return;
+      }
+
+      setMessage(result.message);
+    }
+
+    void loadProducts();
+  }, []);
+
+  useEffect(() => {
+    if (!initData) {
+      return;
+    }
+
+    const storedOrderId = getStoredActiveOrderId();
+
+    if (!storedOrderId) {
+      return;
+    }
+
+    const orderId = storedOrderId;
+    let isCancelled = false;
+
+    async function restoreActiveOrder() {
+      const result = await getOrder(orderId);
+
+      if (isCancelled) {
+        return;
+      }
+
+      if (!result.ok) {
+        if (result.status === 403 || result.status === 404) {
+          clearStoredActiveOrderId();
+        }
+        return;
+      }
+
+      const status = result.data.status.toLowerCase();
+
+      if (isTerminalOrderStatus(status)) {
+        clearStoredActiveOrderId();
+        return;
+      }
+
+      setCreatedOrder(result.data);
+      setCurrentPage("order");
+    }
+
+    void restoreActiveOrder();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [initData]);
+
+  useEffect(() => {
+    if (!createdOrder) {
+      return;
+    }
+
+    if (isTerminalOrderStatus(createdOrderStatus)) {
+      clearStoredActiveOrderId();
+      return;
+    }
+
+    storeActiveOrderId(createdOrder.id);
+  }, [createdOrder, createdOrderStatus]);
+
+  useEffect(() => {
+    if (!createdOrder || !shouldPollOrder(createdOrderStatus)) {
+      return;
+    }
+
+    let isCancelled = false;
+
+    const intervalId = window.setInterval(async () => {
+      const result = await getOrder(createdOrder.id);
+
+      if (isCancelled) {
+        return;
+      }
+
+      if (result.ok) {
+        setCreatedOrder(result.data);
+      }
+    }, 5000);
+
+    return () => {
+      isCancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [createdOrder, createdOrderStatus]);
+
+  async function loadCart() {
+    const result = await getCart();
 
     if (result.ok) {
-      webApp?.HapticFeedback?.notificationOccurred("success");
-    } else {
-      webApp?.HapticFeedback?.notificationOccurred("error");
+      setCart(result.data);
+      return true;
     }
+
+    setMessage(result.message);
+    return false;
   }
 
-  function addToCart(product: Product) {
-    setCart((current) => {
-      const existing = current.find((item) => item.id === product.id);
-      if (existing) {
-        return current.map((item) =>
-          item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item,
-        );
+  async function handleAddToCart(productId: number, amount = 1) {
+    setMessage(null);
+    setPendingProductId(productId);
+
+    if (!authResult?.ok) {
+      const auth = await authenticateTelegram();
+      setAuthResult(auth);
+
+      if (!auth.ok) {
+        setPendingProductId(null);
+        setMessage(auth.message);
+        webApp?.HapticFeedback?.notificationOccurred("error");
+        return;
       }
-      return [...current, { ...product, quantity: 1 }];
-    });
-    webApp?.HapticFeedback?.impactOccurred("light");
+    }
+
+    const result = await addCartItem(productId, amount);
+    setPendingProductId(null);
+
+    if (result.ok) {
+      setCart(result.data);
+      webApp?.HapticFeedback?.impactOccurred("light");
+      return;
+    }
+
+    setMessage(result.message);
+    webApp?.HapticFeedback?.notificationOccurred("error");
   }
 
-  function removeFromCart(productId: number) {
-    setCart((current) =>
-      current.flatMap((item) => {
-        if (item.id !== productId) return [item];
-        if (item.quantity === 1) return [];
-        return [{ ...item, quantity: item.quantity - 1 }];
-      }),
-    );
+  async function handleAddSelectedProduct(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!selectedProduct) {
+      setMessage("Выберите товар из каталога.");
+      return;
+    }
+
+    await handleAddToCart(selectedProduct.id, selectedAmount);
+  }
+
+  function handleOpenProduct(productId: number) {
+    setSelectedProductId(productId);
+    setSelectedAmount(1);
+    setIsProductImageOpen(false);
+    setCurrentPage("product");
+  }
+
+  async function handleRemoveFromCart(productId: number) {
+    setMessage(null);
+    setRemovingProductId(productId);
+    const result = await deleteCartItem(productId, 1);
+    setRemovingProductId(null);
+
+    if (result.ok) {
+      setCart(result.data);
+      webApp?.HapticFeedback?.impactOccurred("medium");
+      return;
+    }
+
+    setMessage(result.message);
+    webApp?.HapticFeedback?.notificationOccurred("error");
+  }
+
+  async function handleCreateOrder(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage(null);
+    setCustomerPhoneError(null);
+
+    if (!storeIsOpen) {
+      setMessage("Сейчас магазин закрыт. Заказ можно оформить с 10:00 до 22:00 по Москве.");
+      webApp?.HapticFeedback?.notificationOccurred("error");
+      return;
+    }
+
+    if (!cartItems.length) {
+      setMessage("Корзина пуста.");
+      return;
+    }
+
+    if (!customerPhone.trim()) {
+      setCustomerPhoneError("Укажите корректный российский номер телефона.");
+      return;
+    }
+
+    if (!deliveryAddress.trim()) {
+      setMessage("Укажите адрес");
+      return;
+    }
+
+    if (!authResult?.ok) {
+      const auth = await authenticateTelegram();
+      setAuthResult(auth);
+
+      if (!auth.ok) {
+        setMessage(auth.message);
+        webApp?.HapticFeedback?.notificationOccurred("error");
+        return;
+      }
+    }
+
+    setIsCreatingOrder(true);
+    const result = await createOrder({
+      customer_phone: customerPhone.trim(),
+      address: deliveryAddress.trim(),
+      payment_method: paymentMethod,
+      comment: orderComment.trim() || null,
+    });
+    setIsCreatingOrder(false);
+
+    if (result.ok) {
+      setCreatedOrder(result.data);
+      setCart(null);
+      setCurrentPage("order");
+      webApp?.HapticFeedback?.notificationOccurred("success");
+      return;
+    }
+
+    if (result.status === 422) {
+      setCustomerPhoneError(result.message);
+    }
+
+    setMessage(result.message);
+    webApp?.HapticFeedback?.notificationOccurred("error");
+  }
+
+  async function handleRefreshOrder() {
+    if (!createdOrder) {
+      return;
+    }
+
+    setIsRefreshingOrder(true);
+    const result = await getOrder(createdOrder.id);
+    setIsRefreshingOrder(false);
+
+    if (result.ok) {
+      setCreatedOrder(result.data);
+      webApp?.HapticFeedback?.impactOccurred("light");
+      return;
+    }
+
+    setMessage(result.message);
+    webApp?.HapticFeedback?.notificationOccurred("error");
+  }
+
+  async function handleChangeOrderPaymentMethod(nextPaymentMethod: PaymentMethod) {
+    if (!createdOrder || createdOrder.payment_method === nextPaymentMethod || isTerminalOrderStatus(createdOrderStatus)) {
+      return;
+    }
+
+    setMessage(null);
+    setIsUpdatingPaymentMethod(true);
+    const result = await setOrderPaymentMethod(createdOrder.id, nextPaymentMethod);
+    setIsUpdatingPaymentMethod(false);
+
+    if (result.ok) {
+      setCreatedOrder(result.data);
+      webApp?.HapticFeedback?.impactOccurred("light");
+      return;
+    }
+
+    setMessage(result.message);
+    webApp?.HapticFeedback?.notificationOccurred("error");
   }
 
   return (
     <main className="app-shell">
+      <ChocolateCursor />
       <section className="topbar" aria-label="Chokoberry">
         <div className="brand-mark">
-          <Cherry size={22} aria-hidden="true" />
+          <img src="/chokoberry-logo.svg" alt="" aria-hidden="true" />
         </div>
         <div>
           <h1>Chokoberry</h1>
-          <p>Telegram Mini App</p>
+          <p>Фрукты и ягоды в шоколаде</p>
         </div>
         <div className="status-dot" data-ready={readyResult?.ok ? "true" : "false"} />
       </section>
 
-      <section className="auth-panel" aria-label="Telegram authentication">
-        <div className="auth-copy">
-          <div className="eyebrow">
-            <BadgeCheck size={16} aria-hidden="true" />
-            Auth debug
-          </div>
-          <h2>{telegramUser?.first_name ?? "Проверка Telegram входа"}</h2>
-          <p>
-            API: <span>{getApiBaseUrl()}</span>
-          </p>
-        </div>
+      {message && <div className="notice error">{message}</div>}
 
-        <button className="primary-button" type="button" onClick={handleAuth} disabled={isAuthenticating}>
-          {isAuthenticating ? <RefreshCw size={18} aria-hidden="true" /> : <Send size={18} aria-hidden="true" />}
-          {isAuthenticating ? "Проверяю" : "Войти"}
+      <nav className="page-nav" aria-label="Разделы приложения">
+        <button
+          type="button"
+          data-active={currentPage === "catalog" || currentPage === "product" ? "true" : undefined}
+          onClick={() => setCurrentPage("catalog")}
+        >
+          Каталог
         </button>
+        <button
+          type="button"
+          data-active={currentPage === "checkout" ? "true" : undefined}
+          onClick={() => setCurrentPage("checkout")}
+        >
+          Корзина
+          {cartItems.length > 0 && <span>{cartItems.length}</span>}
+        </button>
+        <button
+          type="button"
+          data-active={currentPage === "order" ? "true" : undefined}
+          onClick={() => setCurrentPage("order")}
+        >
+          Заказ
+          {hasActiveOrder && <span />}
+        </button>
+      </nav>
 
-        <div className="debug-grid">
+      {!storeIsOpen && (
+        <section className="store-hours-banner" aria-label="Store closed">
+          <Clock3 size={20} aria-hidden="true" />
           <div>
-            <span>Telegram</span>
-            <strong>{webApp ? "inside" : "outside"}</strong>
+            <strong>Сейчас заказы не принимаем</strong>
+            <span>Работаем с 10:00 до 22:00 по Москве. Сейчас {moscowTime}.</span>
           </div>
-          <div>
-            <span>initData</span>
-            <strong>{initData ? `${initData.length} chars` : "empty"}</strong>
-          </div>
-          <div>
-            <span>Backend</span>
-            <strong>{readyResult?.ok ? "ready" : "waiting"}</strong>
-          </div>
-        </div>
+        </section>
+      )}
 
-        {authResult && (
-          <div className={authResult.ok ? "notice success" : "notice error"}>
-            {authResult.ok ? (
-              <>
-                <UserRound size={17} aria-hidden="true" />
-                <span>
-                  @{authResult.user.username ?? "no_username"} · {authResult.user.tg_user_id}
-                </span>
-              </>
-            ) : (
-              <span>{authResult.message}</span>
-            )}
-          </div>
-        )}
-      </section>
-
-      <section className="section-title">
-        <div>
-          <h2>Витрина</h2>
-          <p>Заглушка каталога до подключения backend API.</p>
-        </div>
-        <Sparkles size={22} aria-hidden="true" />
-      </section>
-
-      <section className="catalog" aria-label="Product catalog">
-        {products.map((product) => (
-          <article className="product-card" key={product.id}>
-            <img src={product.imageUrl} alt={product.name} />
-            <div className="product-content">
-              <div className="tag-row">
-                {product.tags.map((tag) => (
-                  <span key={tag}>{tag}</span>
-                ))}
-              </div>
-              <h3>{product.name}</h3>
-              <p>{product.description}</p>
-              <div className="product-footer">
-                <strong>{formatPrice(product.price)} ₽</strong>
-                <button type="button" onClick={() => addToCart(product)} aria-label={`Добавить ${product.name}`}>
-                  <Plus size={18} aria-hidden="true" />
-                </button>
-              </div>
+      {currentPage === "catalog" && (
+        <>
+          <section className="section-title">
+            <div>
+              <h2>Витрина</h2>
+              <p>{isProductsLoading ? "Загружаю каталог" : `${products.length} товаров доступно`}</p>
             </div>
-          </article>
-        ))}
-      </section>
+            <Sparkles size={22} aria-hidden="true" />
+          </section>
 
-      <section className="cart-panel" aria-label="Cart">
-        <div className="cart-header">
-          <div>
-            <h2>Корзина</h2>
-            <p>{cart.length ? `${cart.length} поз.` : "Пока пусто"}</p>
+          <section className="catalog" aria-label="Product catalog">
+            {isProductsLoading &&
+              [1, 2, 3].map((item) => <div className="product-card skeleton" key={item} />)}
+
+            {!isProductsLoading &&
+              products.map((product) => (
+                <article
+                  className="product-card"
+                  key={product.id}
+                >
+                  <img src={getProductImage(product)} alt={product.name} />
+                  <div className="product-content">
+                    <div className="tag-row">
+                      <span>{product.weight}</span>
+                      <span>{product.ingredients}</span>
+                    </div>
+                    <h3>{product.name}</h3>
+                    <p>{product.description}</p>
+                    <div className="product-footer">
+                      <strong>{formatPrice(product.price)} ₽</strong>
+                      <div className="product-card-actions">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenProduct(product.id)}
+                          aria-label={`Открыть ${product.name}`}
+                        >
+                          <Maximize2 size={18} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAddToCart(product.id)}
+                          disabled={pendingProductId === product.id}
+                          aria-label={`Добавить ${product.name} в корзину`}
+                        >
+                          {pendingProductId === product.id ? (
+                            <LoaderCircle size={18} aria-hidden="true" />
+                          ) : (
+                            <Plus size={18} aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))}
+          </section>
+        </>
+      )}
+
+      {currentPage === "product" && selectedProduct && (
+        <section className="product-detail-panel" aria-label="Product details">
+          <div className="detail-toolbar">
+            <button type="button" onClick={() => setCurrentPage("catalog")} aria-label="Вернуться в каталог">
+              <ArrowLeft size={18} aria-hidden="true" />
+            </button>
+            <span>Товар</span>
           </div>
-          <ShoppingBag size={22} aria-hidden="true" />
-        </div>
 
-        {cart.length > 0 && (
-          <div className="cart-items">
-            {cart.map((item) => (
-              <div className="cart-item" key={item.id}>
-                <span>{item.name}</span>
-                <div className="stepper">
-                  <button type="button" onClick={() => removeFromCart(item.id)} aria-label="Уменьшить количество">
-                    <Minus size={16} aria-hidden="true" />
-                  </button>
-                  <strong>{item.quantity}</strong>
-                  <button type="button" onClick={() => addToCart(item)} aria-label="Увеличить количество">
-                    <Plus size={16} aria-hidden="true" />
-                  </button>
+          <button
+            className="product-detail-image"
+            type="button"
+            onClick={() => setIsProductImageOpen(true)}
+            aria-label="Открыть фото на весь экран"
+          >
+            <img src={getProductImage(selectedProduct)} alt={selectedProduct.name} />
+            <span>
+              <Maximize2 size={17} aria-hidden="true" />
+            </span>
+          </button>
+
+          <div className="product-detail-copy">
+            <div className="tag-row">
+              <span>{selectedProduct.weight}</span>
+              <span>{selectedProduct.ingredients}</span>
+            </div>
+            <h2>{selectedProduct.name}</h2>
+            <p>{selectedProduct.description}</p>
+            <strong>{formatPrice(selectedProduct.price)} ₽</strong>
+          </div>
+
+          <form className="add-form" onSubmit={handleAddSelectedProduct}>
+            <div className="amount-control" aria-label="Количество">
+              <button
+                type="button"
+                onClick={() => setSelectedAmount((amount) => Math.max(1, amount - 1))}
+                aria-label="Уменьшить количество"
+              >
+                <Minus size={16} aria-hidden="true" />
+              </button>
+              <strong>{selectedAmount}</strong>
+              <button
+                type="button"
+                onClick={() => setSelectedAmount((amount) => amount + 1)}
+                aria-label="Увеличить количество"
+              >
+                <Plus size={16} aria-hidden="true" />
+              </button>
+            </div>
+
+            <button className="primary-button" type="submit" disabled={pendingProductId === selectedProduct.id}>
+              {pendingProductId === selectedProduct.id ? <LoaderCircle size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
+              {pendingProductId === selectedProduct.id ? "Добавляю" : "Добавить в корзину"}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {currentPage === "product" && !selectedProduct && (
+        <section className="product-detail-panel" aria-label="Product not selected">
+          <div className="cart-header">
+            <div>
+              <h2>Товар не выбран</h2>
+              <p>Откройте карточку из каталога</p>
+            </div>
+            <Sparkles size={22} aria-hidden="true" />
+          </div>
+          <button className="primary-button" type="button" onClick={() => setCurrentPage("catalog")}>
+            В каталог
+          </button>
+        </section>
+      )}
+
+      {currentPage === "checkout" && (
+        <>
+          <section className="cart-panel" aria-label="Cart">
+            <div className="cart-header">
+              <div>
+                <h2>Корзина</h2>
+                <p>{cartItems.length ? `${cartItems.length} поз.` : "Пока пусто"}</p>
+              </div>
+              <ShoppingBag size={22} aria-hidden="true" />
+            </div>
+
+            {cartItems.length === 0 && (
+              <div className="empty-cart">
+                <span>Добавь первый набор из витрины</span>
+              </div>
+            )}
+
+            {cartItems.length > 0 && (
+              <div className="cart-items">
+                {cartItems.map((item) => (
+                  <div className="cart-item" key={item.product_id}>
+                    <div className="cart-item-copy">
+                      <span>{item.product?.name ?? `Товар #${item.product_id}`}</span>
+                      <small>
+                        {item.amount} шт.
+                        {item.product ? ` · ${formatPrice(item.product.price * item.amount)} ₽` : ""}
+                      </small>
+                    </div>
+                    <div className="cart-actions">
+                      <button
+                        type="button"
+                        onClick={() => handleAddToCart(item.product_id)}
+                        disabled={pendingProductId === item.product_id}
+                        aria-label="Добавить еще одну штуку"
+                      >
+                        <Plus size={16} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFromCart(item.product_id)}
+                        disabled={removingProductId === item.product_id}
+                        aria-label="Уменьшить количество"
+                      >
+                        {removingProductId === item.product_id ? (
+                          <LoaderCircle size={16} aria-hidden="true" />
+                        ) : (
+                          <Minus size={16} aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <div className="cart-total">
+                  <span>Итого</span>
+                  <strong>{formatPrice(total)} ₽</strong>
                 </div>
               </div>
-            ))}
-            <div className="cart-total">
-              <span>Итого</span>
-              <strong>{formatPrice(total)} ₽</strong>
+            )}
+          </section>
+
+          {hasActiveOrder && (
+            <section className="checkout-panel" aria-label="Active order notice">
+              <div className="cart-header">
+                <div>
+                  <h2>Заказ уже создан</h2>
+                  <p>Новый заказ можно оформить после завершения активного</p>
+                </div>
+                <Clock3 size={22} aria-hidden="true" />
+              </div>
+              <button className="primary-button" type="button" onClick={() => setCurrentPage("order")}>
+                Перейти к заказу
+              </button>
+            </section>
+          )}
+
+          {cartItems.length > 0 && !hasActiveOrder && (
+            <section className="checkout-panel" aria-label="Checkout">
+              <div className="cart-header">
+                <div>
+                  <h2>Оформление</h2>
+                  <p>
+                    {storeIsOpen
+                      ? "Оператор подтвердит заказ перед оплатой"
+                      : "Заказ можно оформить с 10:00 до 22:00 по Москве"}
+                  </p>
+                </div>
+                <ClipboardCheck size={22} aria-hidden="true" />
+              </div>
+
+              {!storeIsOpen && (
+                <div className="notice warning">
+                  <Clock3 size={18} aria-hidden="true" />
+                  Сейчас магазин закрыт. Возвращайтесь после 10:00 по Москве.
+                </div>
+              )}
+
+              <form className="checkout-form" onSubmit={handleCreateOrder}>
+                <label>
+                  <span>Телефон (обязательно)</span>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="+7 999 123-45-67"
+                    value={customerPhone}
+                    aria-invalid={customerPhoneError ? "true" : "false"}
+                    required
+                    onChange={(event) => {
+                      setCustomerPhone(event.target.value);
+                      setCustomerPhoneError(null);
+                    }}
+                  />
+                  <small className={customerPhoneError ? "field-hint error" : "field-hint"}>
+                    {customerPhoneError ??
+                      "Подойдут +7 999 123-45-67, 8 999 123-45-67 или 9991234567."}
+                  </small>
+                </label>
+                <label>
+                  <span>Адрес (обязательно)</span>
+                  <input
+                    type="text"
+                    autoComplete="street-address"
+                    placeholder="Улица, дом, квартира"
+                    value={deliveryAddress}
+                    required
+                    onChange={(event) => setDeliveryAddress(event.target.value)}
+                  />
+                </label>
+                <div className="payment-method-field">
+                  <span>Способ оплаты (обязательно)</span>
+                  <div className="segmented-control" role="group" aria-label="Способ оплаты">
+                    {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((method) => (
+                      <button
+                        type="button"
+                        key={method}
+                        data-active={paymentMethod === method ? "true" : undefined}
+                        onClick={() => setPaymentMethod(method)}
+                      >
+                        {PAYMENT_METHOD_LABELS[method]}
+                      </button>
+                    ))}
+                  </div>
+                  <small className="field-hint">{PAYMENT_METHOD_HINTS[paymentMethod]}</small>
+                </div>
+                <label>
+                  <span>Комментарий (необязательно)</span>
+                  <textarea
+                    rows={3}
+                    placeholder="Время доставки, пожелания"
+                    value={orderComment}
+                    onChange={(event) => setOrderComment(event.target.value)}
+                  />
+                </label>
+
+                <button className="primary-button" type="submit" disabled={isCreatingOrder || !storeIsOpen}>
+                  {isCreatingOrder ? <LoaderCircle size={18} aria-hidden="true" /> : <Send size={18} aria-hidden="true" />}
+                  {isCreatingOrder ? "Оформляю" : storeIsOpen ? "Оформить заказ" : "Магазин закрыт"}
+                </button>
+              </form>
+            </section>
+          )}
+        </>
+      )}
+
+      {currentPage === "order" && createdOrder && (
+        <section className="order-panel" aria-label="Created order">
+          <div className="cart-header">
+            <div>
+              <h2>Заказ {createdOrder.order_number}</h2>
+              <p>Статус: {createdOrder.status}</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleRefreshOrder}
+              disabled={isRefreshingOrder}
+              aria-label="Обновить статус заказа"
+            >
+              {isRefreshingOrder ? <LoaderCircle size={18} aria-hidden="true" /> : <RefreshCw size={18} aria-hidden="true" />}
+            </button>
+          </div>
+
+          <div className="order-summary">
+            <div>
+              <span>Сумма</span>
+              <strong>{formatPrice(createdOrder.total_price)} ₽</strong>
+            </div>
+            <div>
+              <span>Телефон</span>
+              <strong>{createdOrder.customer_phone}</strong>
+            </div>
+            <div>
+              <span>Адрес</span>
+              <strong>{createdOrder.address}</strong>
+            </div>
+            <div>
+              <span>Оплата</span>
+              <strong>{getPaymentMethodLabel(createdOrder.payment_method)}</strong>
             </div>
           </div>
-        )}
-      </section>
+
+          {!isTerminalOrderStatus(createdOrderStatus) && (
+            <div className="payment-method-card">
+              <div>
+                <strong>Способ оплаты</strong>
+                <span>{PAYMENT_METHOD_HINTS[createdOrderPaymentMethod]}</span>
+              </div>
+              <div className="segmented-control" role="group" aria-label="Изменить способ оплаты">
+                {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((method) => (
+                  <button
+                    type="button"
+                    key={method}
+                    data-active={createdOrderPaymentMethod === method ? "true" : undefined}
+                    disabled={isUpdatingPaymentMethod}
+                    onClick={() => handleChangeOrderPaymentMethod(method)}
+                  >
+                    {PAYMENT_METHOD_LABELS[method]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="status-flow" aria-label="Order status flow">
+            <span data-active="true">Создан</span>
+            <span data-active={isOrderConfirmed(createdOrderStatus) ? "true" : undefined}>Подтвержден</span>
+            <span data-active={isOrderConfirmed(createdOrderStatus) ? "true" : undefined}>Оплата</span>
+            <span data-active={createdOrderStatus === "completed" ? "true" : undefined}>Завершен</span>
+          </div>
+
+          {createdOrderStatus === "new" && (
+            <div className="waiting-box">
+              <div className="waiting-icon">
+                <Clock3 size={24} aria-hidden="true" />
+              </div>
+              <div>
+                <h3>Ожидаем подтверждения</h3>
+                <p>Оператор проверит наличие и состав заказа. После подтверждения здесь появится QR для оплаты.</p>
+              </div>
+            </div>
+          )}
+
+          {shouldShowCashPaymentInfo && (
+            <div className="waiting-box success">
+              <div className="waiting-icon">
+                <BadgeCheck size={24} aria-hidden="true" />
+              </div>
+              <div>
+                <h3>Оплата наличными</h3>
+                <p>Заказ подтвержден. Подготовьте оплату наличными при получении.</p>
+              </div>
+            </div>
+          )}
+
+          {shouldShowPaymentQr && (
+            <div className="payment-box">
+              <img
+                src={getPaymentQrUrl(createdOrder.updated_at ?? `${createdOrder.id}-${createdOrder.status}`)}
+                alt="QR код оплаты"
+              />
+              <div>
+                <h3>QR для оплаты</h3>
+                <p>Заказ подтвержден оператором. Отсканируй QR, чтобы перейти к оплате.</p>
+              </div>
+            </div>
+          )}
+
+          {shouldShowFinalOrderState && (
+            <div className="waiting-box success">
+              <div className="waiting-icon">
+                <BadgeCheck size={24} aria-hidden="true" />
+              </div>
+              <div>
+                <h3>{createdOrderStatus === "completed" ? "Заказ завершен" : "Заказ отменен"}</h3>
+                <p>
+                  {createdOrderStatus === "completed"
+                    ? "Спасибо за заказ. Новый заказ можно оформить из каталога."
+                    : "Этот заказ больше нельзя изменить."}
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {currentPage === "order" && !createdOrder && (
+        <section className="order-panel" aria-label="No active order">
+          <div className="cart-header">
+            <div>
+              <h2>Активного заказа нет</h2>
+              <p>Соберите корзину и оформите заказ</p>
+            </div>
+            <Clock3 size={22} aria-hidden="true" />
+          </div>
+          <button className="primary-button" type="button" onClick={() => setCurrentPage("catalog")}>
+            Открыть каталог
+          </button>
+        </section>
+      )}
+
+      {isProductImageOpen && selectedProduct && (
+        <div className="image-viewer" role="dialog" aria-modal="true" aria-label={`Фото ${selectedProduct.name}`}>
+          <button type="button" onClick={() => setIsProductImageOpen(false)} aria-label="Закрыть фото">
+            <X size={22} aria-hidden="true" />
+          </button>
+          <img src={getProductImage(selectedProduct)} alt={selectedProduct.name} />
+        </div>
+      )}
     </main>
   );
 }

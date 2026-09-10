@@ -9,5 +9,5 @@ class GetProductsInteractor:
     ) -> None:
         self._reader = reader
 
-    async def __call__(self) -> list[Product] | None:
+    async def __call__(self) -> list[Product]:
         return await self._reader.get()

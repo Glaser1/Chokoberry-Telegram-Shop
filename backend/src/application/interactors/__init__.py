@@ -1,24 +1,35 @@
 __all__ = (
     # interactors
-    "GetUserInteractor",
-    "NewUserInteractor",
-    "UpdateUserInteractor",
+    "AuthenticateTelegramUserInteractor",
     "GetProductInteractor",
     "GetProductsInteractor",
     "GetCartInteractor",
-    "NewCartInteractor",
-    "UpdateCartInteractor",
     "DeleteCartInteractor",
     "DeleteCartItemInteractor",
+    "AddCartItemInteractor",
+    "GetUserInteractor",
+    "CreateOrderFromCartInteractor",
+    "GetOrdersInteractor",
+    "UpdateOrderStatusInteractor",
+    "SetOrderStatusInteractor",
+    "SetOrderPaymentMethodInteractor",
+    "GetOrderByIdInteractor",
+    "CreateProductInteractor",
 )
 
-from .get_user import GetUserInteractor
-from .create_user import NewUserInteractor
-from .update_user import UpdateUserInteractor
-from .get_product import GetProductInteractor
-from .get_products import GetProductsInteractor
-from .get_cart import GetCartInteractor
-from .create_cart import NewCartInteractor
-from .update_cart import UpdateCartInteractor
+
+from .add_cart_item import AddCartItemInteractor
+from .add_product import CreateProductInteractor
+from .authenticate_telegram_user import AuthenticateTelegramUserInteractor
+from .create_order_from_cart import CreateOrderFromCartInteractor
 from .delete_cart import DeleteCartInteractor
 from .delete_from_cart import DeleteCartItemInteractor
+from .get_cart import GetCartInteractor
+from .get_order_by_id import GetOrderByIdInteractor
+from .get_orders import GetOrdersInteractor
+from .get_product import GetProductInteractor
+from .get_products import GetProductsInteractor
+from .get_user import GetUserInteractor
+from .set_order_payment_method import SetOrderPaymentMethodInteractor
+from .set_order_status import SetOrderStatusInteractor
+from .update_order_status import UpdateOrderStatusInteractor

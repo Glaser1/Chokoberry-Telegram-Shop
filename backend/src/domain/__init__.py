@@ -2,12 +2,25 @@ __all__ = (
     # all domain models
     "Cart",
     "CartItem",
-    # "Ingredient",
+    "CartDelete",
+    "CartItemDelete",
     "Order",
     "OrderItem",
     "Product",
-    # "ProductIngredientLink",
     "TgUser",
+    "OrderStatus",
+    "PaymentMethod",
 )
 
-from .entities import Cart, CartItem,  Order, OrderItem, Product, TgUser
+from .entities import (
+    Cart,
+    CartDelete,
+    CartItem,
+    CartItemDelete,
+    Order,
+    OrderItem,
+    OrderStatus,
+    PaymentMethod,
+    Product,
+    TgUser,
+)
