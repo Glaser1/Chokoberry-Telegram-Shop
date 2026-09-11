@@ -207,7 +207,7 @@ function getAuthHeaders(): HeadersInit | null {
 
 export async function checkBackendReady(): Promise<AuthResult> {
   try {
-    const response = await fetch(`${getApiBaseUrl()}/ready`);
+    const response = await fetch("/ready");
     if (!response.ok) {
       return { ok: false, status: response.status, message: await response.text() };
     }
