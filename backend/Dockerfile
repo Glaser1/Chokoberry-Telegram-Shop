@@ -14,4 +14,4 @@ ENTRYPOINT [ "/app/docker-entrypoint.sh" ]
 
 RUN pip install -r requirements.txt --no-cache-dir
 
-CMD ["gunicorn",  "src.main:app", "--workers", "8", "--worker-class", "uvicorn.workers.UvicornWorker", "--bind", "0.0.0.0:8000"]
+CMD ["gunicorn",  "src.main:app", "--workers", "3", "--worker-class", "uvicorn.workers.UvicornWorker", "--bind", "0.0.0.0:8000"]
