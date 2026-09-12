@@ -51,11 +51,7 @@ class DBReady(BaseModel):
     status: str = "DB is ready"
 
 
-# STATIC_DIR = Path.cwd() / "static"
-
-
 app = FastAPI(lifespan=lifespan)
-# app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 app.include_router(auth_router, prefix="/api")
