@@ -80,9 +80,7 @@ setup_dishka(container, app)
 
 app.add_middleware(
     typing.cast(typing.Any, CORSMiddleware),
-    allow_origins=[
-        "*",
-    ],
+    allow_origins=["127.0.0.1", "loclahost", "94.103.85.139", "https://chokoberry.bounceme.net"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
