@@ -43,7 +43,6 @@ def create_bot(config: Config):
         router=dp,
         auto_inject=True,
     )
-    # setup_dishka(
 
     logging.basicConfig(
         level=logging.INFO,
