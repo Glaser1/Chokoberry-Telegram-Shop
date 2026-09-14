@@ -3,8 +3,9 @@ from dishka.integrations.fastapi import DishkaRoute
 from fastapi import APIRouter, HTTPException, status
 from telegram_webapp_auth.data import WebAppUser
 
-from src.application.dto import CreateOrderCommand
+from src.application.dto import CancelOrderCommand, CreateOrderCommand
 from src.application.interactors import (
+    CancelPendingOrderInteractor,
     CreateOrderFromCartInteractor,
     GetOrderByIdInteractor,
     GetUserInteractor,
@@ -15,6 +16,8 @@ from src.domain.entities import Order
 from src.infrastructure.exceptions import (
     CartNotFoundError,
     OrderAccessDeniedError,
+    OrderCancellationForbiddenError,
+    OrderNotFoundError,
     OrderPaymentMethodChangeForbiddenError,
     ProductNotFoundError,
 )
@@ -61,13 +64,10 @@ async def create_order(
         )
 
 
-@router.get(
-    path="/{order_id}", response_model=OrderRead, status_code=status.HTTP_200_OK
-)
+@router.get(path="/{order_id}", response_model=OrderRead, status_code=status.HTTP_200_OK)
 async def get_order_by_id(
     interactor: FromDishka[GetOrderByIdInteractor],
     order_id: int,
-    #   get_user: FromDishka[GetUserInteractor],
     init_data: FromDishka[WebAppUser],
 ):
     order = await interactor(order_id)
@@ -99,9 +99,7 @@ async def set_order_payment_method(
         raise HTTPException(status_code=401, detail="User is not authenticated")
 
     try:
-        order = await interactor(
-            order_id=order_id, user_id=user.id, payment_method=payload.payment_method
-        )
+        order = await interactor(order_id=order_id, user_id=user.id, payment_method=payload.payment_method)
     except OrderAccessDeniedError:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -114,8 +112,35 @@ async def set_order_payment_method(
         )
 
     if order is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Order not found"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
 
     return order
+
+
+@router.delete(
+    path="/{order_id}/delete",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def cancel_order(
+    cancel_pending_order: FromDishka[CancelPendingOrderInteractor],
+    get_user: FromDishka[GetUserInteractor],
+    init_data: FromDishka[WebAppUser],
+    order_id: int,
+) -> None:
+    user = await get_user(init_data.id)
+    if user is None or user.id is None:
+        raise HTTPException(status_code=401, detail="User is not authenticated")
+
+    command = CancelOrderCommand(order_id=order_id, tg_user_id=user.tg_user_id)
+
+    try:
+        await cancel_pending_order(command=command)
+    except OrderNotFoundError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    except OrderAccessDeniedError:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Order does not belong to current user",
+        )
+    except OrderCancellationForbiddenError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Order cancellation is forbidden")
