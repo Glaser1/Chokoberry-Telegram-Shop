@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+INFRA_DIR = Path(__file__).resolve().parent.parent.parent / "infra"
 
 
 class SQLAlchemyConfig(BaseModel):
@@ -70,7 +70,7 @@ class Config(BaseSettings):
     app: AppConfig = AppConfig()
 
     model_config = SettingsConfigDict(
-        env_file=BASE_DIR / ".env",
+        env_file=INFRA_DIR / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
         env_nested_delimiter="__",
