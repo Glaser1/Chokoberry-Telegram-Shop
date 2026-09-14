@@ -43,9 +43,7 @@ class CartDeleter(Protocol):
 
 class CartItemDeleter(Protocol):
     @abstractmethod
-    async def delete_item_from_cart(
-        self, delete_cart_item_command: CartItemDelete
-    ) -> Cart | None: ...
+    async def delete_item_from_cart(self, delete_cart_item_command: CartItemDelete) -> Cart | None: ...
 
 
 class ProductsReader(Protocol):
@@ -77,6 +75,9 @@ class OrderReader(Protocol):
     @abstractmethod
     async def get_by_id(self, order_id: int) -> Order | None: ...
 
+    @abstractmethod
+    async def get_by_customer_snapshot_user_id(self, customer_snapshot_user_id: int) -> Order | None: ...
+
 
 class OrdersReader(Protocol):
     @abstractmethod
@@ -88,6 +89,11 @@ class OrderSaver(Protocol):
     async def save(self, order: Order) -> Order: ...
 
 
+class OrderDeleter(Protocol):
+    @abstractmethod
+    async def delete(self, order_id: int) -> None: ...
+
+
 class OrderStatusSetter(Protocol):
     @abstractmethod
     async def set_status(self, order_id: int, status: OrderStatus) -> Order | None: ...
@@ -95,9 +101,7 @@ class OrderStatusSetter(Protocol):
 
 class OrderPaymentMethodSetter(Protocol):
     @abstractmethod
-    async def set_payment_method(
-        self, order_id: int, payment_method: PaymentMethod
-    ) -> Order | None: ...
+    async def set_payment_method(self, order_id: int, payment_method: PaymentMethod) -> Order | None: ...
 
 
 class OrderStatusUpdater(Protocol):
