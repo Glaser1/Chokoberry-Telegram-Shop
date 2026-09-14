@@ -30,6 +30,12 @@ class NewOrder:
 
 
 @dataclass(slots=True)
+class CancelOrderCommand:
+    order_id: int
+    tg_user_id: int
+
+
+@dataclass(slots=True)
 class CartItem:
     product_id: int
     amount: int = 1
