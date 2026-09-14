@@ -46,9 +46,19 @@ class OrderPaymentMethodChangeForbiddenError(Exception):
 class OrderStatusNotChangedError(Exception):
     def __init__(self, order_id: int, status):
         self.order_id = order_id
-        super().__init__(
-            f"Status '{status}' for order {order_id} is equal to the current one"
-        )
+        super().__init__(f"Status '{status}' for order {order_id} is equal to the current one")
+
+
+class OrderCancellationForbiddenError(Exception):
+    def __init__(self, order_id: int):
+        self.order_id = order_id
+        super().__init__(f"Order {self.order_id} cancellation is forbidden")
+
+
+class OrderNotFoundError(Exception):
+    def __init__(self, order_id: int):
+        self.order_id = order_id
+        super().__init__(f"Order {self.order_id} not found")
 
 
 class TelegramInitDataInvalidError(InvalidInitDataError):
