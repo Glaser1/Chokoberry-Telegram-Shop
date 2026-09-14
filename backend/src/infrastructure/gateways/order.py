@@ -13,9 +13,7 @@ from src.domain.entities import Order, OrderItem, OrderStatus, PaymentMethod
 from src.infrastructure import models
 
 
-class OrderGateway(
-    OrderReader, OrdersReader, OrderSaver, OrderStatusSetter, OrderPaymentMethodSetter
-):
+class OrderGateway(OrderReader, OrdersReader, OrderSaver, OrderStatusSetter, OrderPaymentMethodSetter):
     def __init__(self, session: AsyncSession):
         self._session: AsyncSession = session
 
@@ -47,14 +45,25 @@ class OrderGateway(
         )
 
     async def get_by_order_id(self, order_id: int) -> models.Order | None:
-        stmt = (
-            select(models.Order)
-            .options(selectinload(models.Order.order_items))
-            .where(models.Order.id == order_id)
-        )
+        stmt = select(models.Order).options(selectinload(models.Order.order_items)).where(models.Order.id == order_id)
         result = await self._session.execute(stmt)
         order = result.scalars().first()
         return order
+
+    async def get_by_customer_snapshot_user_id(self, customer_snapshot_user_id: int) -> Order | None:
+        stmt = (
+            select(models.Order)
+            .options(selectinload(models.Order.order_items))
+            .where(models.Order.customer_snapshot_user_id == customer_snapshot_user_id)
+            .order_by(models.Order.created_at.desc())
+        )
+        result = await self._session.execute(stmt)
+        order = result.scalars().first()
+
+        if not order:
+            return None
+
+        return self._to_domain(order)
 
     async def get_by_id(self, order_id: int) -> Order | None:
         order = await self.get_by_order_id(order_id)
@@ -108,9 +117,7 @@ class OrderGateway(
         await self._session.flush()
         return self._to_domain(order_to_update)
 
-    async def set_payment_method(
-        self, order_id: int, payment_method: PaymentMethod
-    ) -> Order | None:
+    async def set_payment_method(self, order_id: int, payment_method: PaymentMethod) -> Order | None:
         order_to_update = await self.get_by_order_id(order_id)
 
         if order_to_update is None:
@@ -133,3 +140,16 @@ class OrderGateway(
         result = await self._session.execute(stmt)
         orders = result.scalars().all()
         return [self._to_domain(order) for order in orders]
+
+    async def delete(
+        self,
+        order_id: int,
+    ) -> None:
+        stmt = select(models.Order).where(models.Order.id == order_id)
+        result = await self._session.execute(stmt)
+        order_obj = result.scalars().first()
+
+        if not order_obj:
+            return None
+
+        await self._session.delete(order_obj)
