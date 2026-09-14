@@ -4,12 +4,6 @@ from enum import StrEnum
 from typing import Any, BinaryIO
 
 
-# @dataclass(slots=True)
-# class ProductMacros:
-#     fat: str
-#     carbs: str
-#     protein: str
-#     kcal: str
 @dataclass(slots=True)
 class Product:
     name: str
