@@ -264,7 +264,22 @@ html.chocolate-cursor-enabled .chocolate-cursor {
   font-weight: 800;
 }
 
-.primary-button:disabled svg {
+.danger-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid rgba(154, 56, 53, 0.28);
+  border-radius: 8px;
+  background: #fff;
+  color: #9a3835;
+  font-weight: 900;
+}
+
+.primary-button:disabled svg,
+.danger-button:disabled svg {
   animation: spin 0.9s linear infinite;
 }
 
@@ -1054,6 +1069,11 @@ html.chocolate-cursor-enabled .chocolate-cursor {
   color: #6d5a57;
   font-size: 14px;
   line-height: 1.42;
+}
+
+.pre-delivery-order-actions {
+  display: grid;
+  gap: 10px;
 }
 
 @keyframes shimmer {

@@ -12,6 +12,7 @@ import {
   Send,
   ShoppingBag,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -25,6 +26,7 @@ import {
   authenticateTelegram,
   checkBackendReady,
   createOrder,
+  cancelOrder,
   deleteCartItem,
   getCart,
   getOrder,
@@ -230,6 +232,7 @@ export function App() {
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
   const [isRefreshingOrder, setIsRefreshingOrder] = useState(false);
   const [isUpdatingPaymentMethod, setIsUpdatingPaymentMethod] = useState(false);
+  const [isDeletingOrder, setIsDeletingOrder] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const [currentPage, setCurrentPage] = useState<AppPage>("catalog");
   const [isProductImageOpen, setIsProductImageOpen] = useState(false);
@@ -265,6 +268,7 @@ export function App() {
   const shouldShowPaymentQr = canShowPaymentQr(createdOrderStatus, createdOrderPaymentMethod);
   const shouldShowCashPaymentInfo = createdOrderPaymentMethod === "cash" && createdOrderStatus === "delivering";
   const shouldShowFinalOrderState = ["completed", "cancelled"].includes(createdOrderStatus);
+  const canDeleteCreatedOrder = createdOrderStatus === "new";
   const storeIsOpen = isStoreOpen(currentTime);
   const moscowTime = formatMoscowTime(currentTime);
 
@@ -586,6 +590,35 @@ export function App() {
     if (result.ok) {
       setCreatedOrder(result.data);
       webApp?.HapticFeedback?.impactOccurred("light");
+      return;
+    }
+
+    setMessage(result.message);
+    webApp?.HapticFeedback?.notificationOccurred("error");
+  }
+
+  async function handleCancelOrder() {
+    if (!createdOrder || !canDeleteCreatedOrder || isDeletingOrder) {
+      return;
+    }
+
+    const confirmed = window.confirm("Отменить заказ? После отмены его нельзя будет восстановить.");
+
+    if (!confirmed) {
+      return;
+    }
+
+    setMessage(null);
+    setIsDeletingOrder(true);
+    const result = await cancelOrder(createdOrder.id);
+    setIsDeletingOrder(false);
+
+    if (result.ok) {
+      clearStoredActiveOrderId();
+      setCreatedOrder(null);
+      setCurrentPage("catalog");
+      setMessage("Заказ отменен. Можно оформить новый.");
+      webApp?.HapticFeedback?.notificationOccurred("success");
       return;
     }
 
@@ -1007,14 +1040,25 @@ export function App() {
           </div>
 
           {createdOrderStatus === "new" && (
-            <div className="waiting-box">
-              <div className="waiting-icon">
-                <Clock3 size={24} aria-hidden="true" />
+            <div className="pre-delivery-order-actions">
+              <div className="waiting-box">
+                <div className="waiting-icon">
+                  <Clock3 size={24} aria-hidden="true" />
+                </div>
+                <div>
+                  <h3>Ожидаем подтверждения</h3>
+                  <p>Оператор проверит наличие и состав заказа. После подтверждения здесь появится QR для оплаты.</p>
+                </div>
               </div>
-              <div>
-                <h3>Ожидаем подтверждения</h3>
-                <p>Оператор проверит наличие и состав заказа. После подтверждения здесь появится QR для оплаты.</p>
-              </div>
+              <button
+                className="danger-button"
+                type="button"
+                onClick={handleCancelOrder}
+                disabled={isDeletingOrder}
+              >
+                {isDeletingOrder ? <LoaderCircle size={18} aria-hidden="true" /> : <Trash2 size={18} aria-hidden="true" />}
+                {isDeletingOrder ? "Отменяю" : "Отменить заказ"}
+              </button>
             </div>
           )}
 

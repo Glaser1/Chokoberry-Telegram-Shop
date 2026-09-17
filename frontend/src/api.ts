@@ -504,3 +504,37 @@ export async function setOrderPaymentMethod(orderId: number, paymentMethod: Paym
     };
   }
 }
+
+export async function cancelOrder(orderId: number): Promise<ApiResult<null>> {
+  const headers = getAuthHeaders();
+
+  if (!headers) {
+    return {
+      ok: false,
+      message: "Mini App открыт вне Telegram или initData недоступен.",
+    };
+  }
+
+  try {
+    const response = await fetch(`${getApiBaseUrl()}/orders/${orderId}/delete`, {
+      method: "DELETE",
+      headers,
+    });
+    const payload = await parseResponse(response);
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        status: response.status,
+        message: getErrorMessage(payload, "Не удалось отменить заказ"),
+      };
+    }
+
+    return { ok: true, data: null };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "Не удалось отменить заказ",
+    };
+  }
+}
