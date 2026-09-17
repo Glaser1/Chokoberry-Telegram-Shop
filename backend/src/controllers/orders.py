@@ -43,6 +43,7 @@ async def create_order(
 
     command = CreateOrderCommand(
         user_id=user.id,
+        username=init_data.username,
         customer_snapshot_user_id=user.tg_user_id,
         customer_name=init_data.first_name,
         customer_phone=payload.customer_phone,
