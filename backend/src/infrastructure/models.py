@@ -63,16 +63,13 @@ class Order(CustomBaseModel):
         default=lambda: f"ORD-{uuid.uuid4().hex[:8].upper()}",
     )
     total_price: Mapped[int] = mapped_column(nullable=False)
-    user_id: Mapped[int | None] = mapped_column(
-        ForeignKey("tg_users.id", ondelete="SET NULL")
-    )
+    username: Mapped[str] = mapped_column(String(length=128), nullable=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("tg_users.id", ondelete="SET NULL"))
     customer_snapshot_user_id: Mapped[int] = mapped_column(nullable=False)
     customer_name: Mapped[str] = mapped_column(String(64), nullable=False)
     customer_phone: Mapped[str] = mapped_column(String(32), nullable=False)
     created_at: Mapped[datetime] = mapped_column(default=datetime.now, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(
-        default=datetime.now, onupdate=datetime.now, nullable=False
-    )
+    updated_at: Mapped[datetime] = mapped_column(default=datetime.now, onupdate=datetime.now, nullable=False)
     status: Mapped[OrderStatus] = mapped_column(
         Enum(
             OrderStatus,
@@ -100,18 +97,12 @@ class Order(CustomBaseModel):
         nullable=False,
     )
 
-    __table_args__ = (
-        CheckConstraint("total_price > 0", name="ck_orders_total_price_positive"),
-    )
+    __table_args__ = (CheckConstraint("total_price > 0", name="ck_orders_total_price_positive"),)
 
 
 class OrderItem(CustomBaseModel):
-    order_id: Mapped[int] = mapped_column(
-        ForeignKey("orders.id", ondelete="CASCADE"), nullable=False
-    )
-    product_id: Mapped[int | None] = mapped_column(
-        ForeignKey("products.id", ondelete="SET NULL")
-    )
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), nullable=False)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", ondelete="SET NULL"))
     unit_price: Mapped[int] = mapped_column(nullable=False)
     product_name: Mapped[str] = mapped_column(String, nullable=False)
     amount: Mapped[int] = mapped_column(default=1, nullable=False)
@@ -127,9 +118,7 @@ class OrderItem(CustomBaseModel):
 
 
 class Cart(CustomBaseModel):
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("tg_users.id", ondelete="CASCADE"), unique=True, nullable=False
-    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("tg_users.id", ondelete="CASCADE"), unique=True, nullable=False)
     user: Mapped[TgUser] = relationship(back_populates="cart")
     cart_items: Mapped[list[CartItem]] = relationship(
         back_populates="cart",
@@ -139,12 +128,8 @@ class Cart(CustomBaseModel):
 
 
 class CartItem(CustomBaseModel):
-    cart_id: Mapped[int] = mapped_column(
-        ForeignKey("carts.id", ondelete="CASCADE"), nullable=False
-    )
-    product_id: Mapped[int] = mapped_column(
-        ForeignKey("products.id", ondelete="CASCADE"), nullable=False
-    )
+    cart_id: Mapped[int] = mapped_column(ForeignKey("carts.id", ondelete="CASCADE"), nullable=False)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
     amount: Mapped[int] = mapped_column(default=1, nullable=False)
 
     cart: Mapped[Cart] = relationship(back_populates="cart_items")
