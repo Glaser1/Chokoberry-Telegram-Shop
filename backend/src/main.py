@@ -8,6 +8,7 @@ from dishka.integrations.fastapi import FastapiProvider, inject, setup_dishka
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.concurrency import asynccontextmanager
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import text
@@ -52,6 +53,8 @@ class DBReady(BaseModel):
 
 
 app = FastAPI(lifespan=lifespan)
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 app.include_router(auth_router, prefix="/api")
