@@ -22,6 +22,7 @@ class OrderGateway(OrderReader, OrdersReader, OrderSaver, OrderStatusSetter, Ord
         return Order(
             id=order.id,
             order_number=order.order_number,
+            username=order.username,
             created_at=order.created_at,
             updated_at=order.updated_at,
             customer_name=order.customer_name,
@@ -76,6 +77,7 @@ class OrderGateway(OrderReader, OrdersReader, OrderSaver, OrderStatusSetter, Ord
     async def save(self, order: Order) -> Order:
         new_order = models.Order(
             total_price=order.total_price,
+            username=order.username,
             user_id=order.user_id,
             customer_snapshot_user_id=order.customer_snapshot_user_id,
             customer_name=order.customer_name,
