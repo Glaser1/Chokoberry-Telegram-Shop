@@ -51,6 +51,7 @@ class Order:
     customer_phone: str
     items: list[OrderItem]
     payment_method: PaymentMethod
+    username: str | None = None
     order_number: str | None = None
     user_id: int | None = None
     customer_snapshot_user_id: int = 0
