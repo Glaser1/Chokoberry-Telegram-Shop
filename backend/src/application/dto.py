@@ -74,6 +74,7 @@ class CreateOrderCommand:
     customer_phone: str
     address: str
     payment_method: PaymentMethod
+    username: str | None = None
     comment: str | None = None
 
 
