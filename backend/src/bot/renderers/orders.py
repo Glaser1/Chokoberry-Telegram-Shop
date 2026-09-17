@@ -20,20 +20,16 @@ def render_admin_order_details(order: Order) -> str:
         )
 
     items_text = "\n".join(items_lines) if items_lines else "Позиции отсутствуют"
-    comment_text = (
-        f"\n💬 <b>Комментарий:</b>\n{escape(order.comment)}\n" if order.comment else ""
-    )
+    comment_text = f"\n💬 <b>Комментарий:</b>\n{escape(order.comment)}\n" if order.comment else ""
 
-    return "\n\n".join(
-        [
-            f"🍓 <b>Заказ №{escape(order.order_number or str(order.id))}</b>",
-            f"📌 <b>Статус:</b> {get_status_label(order.status)}\n"
-            f"💳 <b>Оплата:</b> {get_payment_method_label(order.payment_method)}\n"
-            f"🕒 <b>Создан:</b> {format_datetime(order.created_at)}",
-            f"👤 <b>Клиент</b>\n{escape(order.customer_name)}\n☎️ <code>{escape(order.customer_phone)}</code>",
-            f"📍 <b>Адрес доставки</b>\n{escape(order.address or 'не указан')}{comment_text}",
-            "🧾 <b>Состав заказа</b>",
-            items_text,
-            f"💵 <b>Итого: {format_price(order.total_price)}</b>",
-        ]
-    )
+    return "\n\n".join([
+        f"🍓 <b>Заказ №{escape(order.order_number or str(order.id))}</b>",
+        f"📌 <b>Статус:</b> {get_status_label(order.status)}\n"
+        f"💳 <b>Оплата:</b> {get_payment_method_label(order.payment_method)}\n"
+        f"🕒 <b>Создан:</b> {format_datetime(order.created_at)}",
+        f"👤 <b>Клиент</b>\n<a href='https://t.me/{order.username}/'>{escape(order.customer_name)}</a>\n"
+        f"📍 <b>Адрес доставки</b>\n{escape(order.address or 'не указан')}{comment_text}",
+        "🧾 <b>Состав заказа</b>",
+        items_text,
+        f"💵 <b>Итого: {format_price(order.total_price)}</b>",
+    ])
