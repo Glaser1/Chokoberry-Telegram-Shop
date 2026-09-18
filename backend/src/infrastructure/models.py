@@ -15,6 +15,8 @@ from sqlalchemy.orm import (
     relationship,
 )
 
+from sqlalchemy import BigInteger
+
 from src.domain import OrderStatus, PaymentMethod
 
 
@@ -33,7 +35,7 @@ class CustomBaseModel(Base):
 
 
 class TgUser(CustomBaseModel):
-    tg_user_id: Mapped[int] = mapped_column(unique=True, index=True, nullable=False)
+    tg_user_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True, nullable=False)
     username: Mapped[str | None] = mapped_column(String(64))
     phone: Mapped[str | None] = mapped_column(String(32), unique=True)
     orders: Mapped[list[Order]] = relationship(back_populates="user")
