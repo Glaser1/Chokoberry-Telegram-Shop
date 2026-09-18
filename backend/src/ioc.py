@@ -11,11 +11,13 @@ from src.application import interfaces
 from src.application.interactors import (
     AddCartItemInteractor,
     AuthenticateTelegramUserInteractor,
+    CancelPendingOrderInteractor,
     CreateOrderFromCartInteractor,
     CreateProductInteractor,
     DeleteCartInteractor,
     DeleteCartItemInteractor,
     GetCartInteractor,
+    GetOrderByCustomerSnapshotUserIdInteractor,
     GetOrderByIdInteractor,
     GetOrdersInteractor,
     GetProductInteractor,
@@ -113,6 +115,7 @@ class AppProvider(Provider):
             interfaces.OrderReader,
             interfaces.OrdersReader,
             interfaces.OrderSaver,
+            interfaces.OrderDeleter,
             interfaces.OrderStatusUpdater,
             interfaces.OrderStatusSetter,
             interfaces.OrderPaymentMethodSetter,
@@ -151,12 +154,13 @@ class AppProvider(Provider):
         source=DeleteCartItemInteractor, scope=Scope.REQUEST
     )
 
-    create_order_interactor = provide(
-        source=CreateOrderFromCartInteractor, scope=Scope.REQUEST
+    create_order_interactor = provide(source=CreateOrderFromCartInteractor, scope=Scope.REQUEST)
+    get_order_by_id_interactor = provide(source=GetOrderByIdInteractor, scope=Scope.REQUEST)
+    get_order_by_customer_snapshot_id = provide(
+        source=GetOrderByCustomerSnapshotUserIdInteractor,
+        scope=Scope.REQUEST,
     )
-    get_order_by_idinteractor = provide(
-        source=GetOrderByIdInteractor, scope=Scope.REQUEST
-    )
+    cancel_pending_order_interactor = provide(source=CancelPendingOrderInteractor, scope=Scope.REQUEST)
     get_orders_interactor = provide(source=GetOrdersInteractor, scope=Scope.REQUEST)
     update_order_status_interactor = provide(
         source=UpdateOrderStatusInteractor, scope=Scope.REQUEST
