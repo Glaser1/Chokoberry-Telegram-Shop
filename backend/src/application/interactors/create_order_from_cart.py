@@ -46,6 +46,7 @@ class CreateOrderFromCartInteractor:
 
         order = Order(
             user_id=command.user_id,
+            username=command.username,
             address=command.address,
             comment=command.comment,
             items=order_items,
