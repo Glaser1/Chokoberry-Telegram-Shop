@@ -266,7 +266,7 @@ export async function getProducts(): Promise<ApiResult<Product[]>> {
       return {
         ok: false,
         status: response.status,
-        message: getErrorMessage(payload, "Не удалось загрузить каталог"),
+        message: getErrorMessage(payload, "Не удалось загрузить меню"),
       };
     }
 
@@ -274,7 +274,7 @@ export async function getProducts(): Promise<ApiResult<Product[]>> {
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : "Каталог недоступен",
+      message: error instanceof Error ? error.message : "Меню недоступно",
     };
   }
 }

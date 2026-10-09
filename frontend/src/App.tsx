@@ -213,6 +213,8 @@ export function App() {
   const webApp = getTelegramWebApp();
   const telegramUser = getTelegramUser();
   const initData = getInitData();
+  const catalogScrollYRef = useRef(0);
+  const shouldRestoreCatalogScrollRef = useRef(false);
   const [authResult, setAuthResult] = useState<AuthResult | null>(null);
   const [readyResult, setReadyResult] = useState<AuthResult | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
@@ -421,6 +423,23 @@ export function App() {
     };
   }, [createdOrder, createdOrderStatus]);
 
+  useEffect(() => {
+    if (currentPage !== "catalog" || !shouldRestoreCatalogScrollRef.current) {
+      return;
+    }
+
+    shouldRestoreCatalogScrollRef.current = false;
+    const animationFrameId = window.requestAnimationFrame(() => {
+      window.scrollTo({
+        top: catalogScrollYRef.current,
+        left: 0,
+        behavior: "auto",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(animationFrameId);
+  }, [currentPage, products.length]);
+
   async function loadCart() {
     const result = await getCart();
 
@@ -466,7 +485,7 @@ export function App() {
     event.preventDefault();
 
     if (!selectedProduct) {
-      setMessage("Выберите товар из каталога.");
+      setMessage("Выберите товар из меню.");
       return;
     }
 
@@ -474,10 +493,16 @@ export function App() {
   }
 
   function handleOpenProduct(productId: number) {
+    catalogScrollYRef.current = window.scrollY;
     setSelectedProductId(productId);
     setSelectedAmount(1);
     setIsProductImageOpen(false);
     setCurrentPage("product");
+  }
+
+  function handleReturnToCatalog() {
+    shouldRestoreCatalogScrollRef.current = currentPage === "product";
+    setCurrentPage("catalog");
   }
 
   async function handleRemoveFromCart(productId: number) {
@@ -646,9 +671,9 @@ export function App() {
         <button
           type="button"
           data-active={currentPage === "catalog" || currentPage === "product" ? "true" : undefined}
-          onClick={() => setCurrentPage("catalog")}
+          onClick={handleReturnToCatalog}
         >
-          Каталог
+          Меню
         </button>
         <button
           type="button"
@@ -683,7 +708,7 @@ export function App() {
           <section className="section-title">
             <div>
               <h2>Витрина</h2>
-              <p>{isProductsLoading ? "Загружаю каталог" : `${products.length} товаров доступно`}</p>
+              <p>{isProductsLoading ? "Загружаю меню" : `${products.length} товаров доступно`}</p>
             </div>
             <Sparkles size={22} aria-hidden="true" />
           </section>
@@ -740,7 +765,7 @@ export function App() {
       {currentPage === "product" && selectedProduct && (
         <section className="product-detail-panel" aria-label="Product details">
           <div className="detail-toolbar">
-            <button type="button" onClick={() => setCurrentPage("catalog")} aria-label="Вернуться в каталог">
+            <button type="button" onClick={handleReturnToCatalog} aria-label="Вернуться в меню">
               <ArrowLeft size={18} aria-hidden="true" />
             </button>
             <span>Товар</span>
@@ -800,12 +825,12 @@ export function App() {
           <div className="cart-header">
             <div>
               <h2>Товар не выбран</h2>
-              <p>Откройте карточку из каталога</p>
+              <p>Откройте карточку из меню</p>
             </div>
             <Sparkles size={22} aria-hidden="true" />
           </div>
-          <button className="primary-button" type="button" onClick={() => setCurrentPage("catalog")}>
-            В каталог
+          <button className="primary-button" type="button" onClick={handleReturnToCatalog}>
+            В меню
           </button>
         </section>
       )}
@@ -1096,7 +1121,7 @@ export function App() {
                 <h3>{createdOrderStatus === "completed" ? "Заказ завершен" : "Заказ отменен"}</h3>
                 <p>
                   {createdOrderStatus === "completed"
-                    ? "Спасибо за заказ. Новый заказ можно оформить из каталога."
+                    ? "Спасибо за заказ. Новый заказ можно оформить из меню."
                     : "Этот заказ больше нельзя изменить."}
                 </p>
               </div>
@@ -1115,7 +1140,7 @@ export function App() {
             <Clock3 size={22} aria-hidden="true" />
           </div>
           <button className="primary-button" type="button" onClick={() => setCurrentPage("catalog")}>
-            Открыть каталог
+            Открыть меню
           </button>
         </section>
       )}
