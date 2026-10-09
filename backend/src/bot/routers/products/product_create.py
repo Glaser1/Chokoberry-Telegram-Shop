@@ -1,9 +1,7 @@
 import io
 
-from aiogram import Bot, F, Router, types
-from aiogram.filters import Command
+from aiogram import Bot, F, types
 from aiogram.fsm.context import FSMContext
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.chat_action import ChatActionSender
 from dishka import FromDishka
 from pydantic import ValidationError
@@ -11,42 +9,35 @@ from pydantic import ValidationError
 from src.application.dto import CreateProduct, UploadedImage
 from src.application.interactors import CreateProductInteractor
 from src.application.schemas import ProductSave
-from src.bot.constants import CANCEL_ORDER_CREATION_ACTION
-from src.bot.keyboards import build_product_creation_cancellation_button
+from src.bot.constants import CREATE_PRODUCT_ACTION
+from src.bot.keyboards import (
+    build_check_input_product_data_keyboard,
+    build_product_creation_cancellation_button,
+    build_return_to_main_menu,
+)
+from src.bot.routers.products import admin_products
 from src.bot.states import ProductForm
 from src.bot.utils import admin_required
 from src.config import Config
 from src.infrastructure import logger
 
-admin_products = Router()
 
-
-@admin_products.message(Command("create_product"))
+@admin_products.callback_query(F.data == CREATE_PRODUCT_ACTION)
 @admin_required
 async def cmd_create_product(
-    message: types.Message,
+    callback: types.CallbackQuery,
     config: FromDishka[Config],
     bot: FromDishka[Bot],
     state: FSMContext,
 ):
-    await start_product_creation(message, bot, state)
-
-
-@admin_products.callback_query(F.data == CANCEL_ORDER_CREATION_ACTION)
-@admin_required
-async def cmd_cancel_product_creation(
-    callback: types.CallbackQuery, config: FromDishka[Config], state: FSMContext
-):
-    await state.clear()
-    await callback.message.edit_text("Процесс добавления товара отменен.")
-    await callback.answer()
+    await start_product_creation(callback.message, bot, state)
 
 
 async def start_product_creation(message: types.Message, bot: Bot, state: FSMContext):
     await state.clear()
 
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
-        await message.answer(
+        await message.edit_text(
             "Для начала добавления товара укажите его название:",
             reply_markup=build_product_creation_cancellation_button(),
         )
@@ -310,9 +301,6 @@ async def capture_kcal(
     await state.set_state(ProductForm.image)
 
 
-admin_products.message(F.photo, ProductForm.image)
-
-
 @admin_products.message(F.photo, ProductForm.image)
 @admin_required
 async def capture_invalid_image_attachment_method(
@@ -338,20 +326,18 @@ async def capture_image(
     await state.update_data(image=image_id)
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         data = await state.get_data()
-        text = "\n".join(
-            [
-                f"Название: {data.get('name')}",
-                f"Описание: {data.get('description')}",
-                f"Цена: {data.get('price')} ₽",
-                f"Ингредиенты: {data.get('ingredients')}",
-                f"Жиры: {data.get('fat')}г",
-                f"Углеводы: {data.get('carbs')}г",
-                f"Белки: {data.get('protein')}г",
-                f"Калории: {data.get('kcal')}\n",
-                "Подтверждаете данные?",
-            ]
-        )
-        await message.answer(text=text, reply_markup=check_data())
+        text = "\n".join([
+            f"Название: {data.get('name')}",
+            f"Описание: {data.get('description')}",
+            f"Цена: {data.get('price')} ₽",
+            f"Ингредиенты: {data.get('ingredients')}",
+            f"Жиры: {data.get('fat')}г",
+            f"Углеводы: {data.get('carbs')}г",
+            f"Белки: {data.get('protein')}г",
+            f"Калории: {data.get('kcal')}\n",
+            "Подтверждаете данные?",
+        ])
+        await message.answer(text=text, reply_markup=build_check_input_product_data_keyboard())
 
     await state.set_state(ProductForm.check_state)
 
@@ -365,15 +351,6 @@ async def capture_invalid_image(
     state: FSMContext,
 ):
     await message.answer("Изображение товара нужно отправить файлом, без сжатия.")
-
-
-def check_data():
-    kb_list = [
-        [InlineKeyboardButton(text="✅Все верно", callback_data="correct")],
-        [InlineKeyboardButton(text="❌Заполнить сначала", callback_data="incorrect")],
-    ]
-    keyboard = InlineKeyboardMarkup(inline_keyboard=kb_list)
-    return keyboard
 
 
 @admin_products.callback_query(F.data == "incorrect", ProductForm.check_state)
@@ -417,7 +394,8 @@ async def check_state(
     except ValidationError as err:
         logger.warning("Product input data validation error: error=%s", err)
         await callback.message.edit_text(
-            "Сохранение товара невозможно. Проверьте корректность введенных данных"
+            "Сохранение товара невозможно. Проверьте корректность введенных данных",
+            reply_markup=build_return_to_main_menu(),
         )
         await callback.answer()
         return
@@ -449,7 +427,8 @@ async def check_state(
     else:
         logger.warning("Error saving product`s image")
         await callback.message.edit_text(
-            "Сохранение товара невозможно. Проверьте корректность введенных данных"
+            "Сохранение товара невозможно. Проверьте корректность введенных данных",
+            reply_markup=build_return_to_main_menu(),
         )
         await callback.answer()
         return
@@ -459,10 +438,11 @@ async def check_state(
     except Exception as err:
         logger.warning("Error saving product error=%s", err)
         await callback.message.edit_text(
-            "Сохранение товара в данный момент невозможно. Попробуйте попытку позже"
+            "Сохранение товара в данный момент невозможно. Попробуйте попытку позже",
+            reply_markup=build_return_to_main_menu(),
         )
         await callback.answer()
         return
 
-    await callback.message.edit_text("Данные сохранены", reply_markup=None)
+    await callback.message.edit_text("Данные сохранены", reply_markup=build_return_to_main_menu())
     await callback.answer()

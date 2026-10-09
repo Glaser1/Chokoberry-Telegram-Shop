@@ -17,6 +17,7 @@ __all__ = (
     "CreateProductInteractor",
     "CancelPendingOrderInteractor",
     "GetOrderByCustomerSnapshotUserIdInteractor",
+    "UpdateProductInteractor",
 )
 
 
@@ -37,3 +38,4 @@ from .get_user import GetUserInteractor
 from .set_order_payment_method import SetOrderPaymentMethodInteractor
 from .set_order_status import SetOrderStatusInteractor
 from .update_order_status import UpdateOrderStatusInteractor
+from .update_product import UpdateProductInteractor

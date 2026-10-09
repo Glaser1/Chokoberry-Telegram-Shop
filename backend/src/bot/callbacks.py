@@ -13,3 +13,13 @@ class OrderListCallback(CallbackData, prefix="orders"):
     action: str
     status: str | None = None
     page: int = 0
+
+
+class ProductsListCallback(CallbackData, prefix="products"):
+    action: str
+    page: int = 0
+
+
+class UpdateProductCallback(CallbackData, prefix="prod"):
+    id: int | None
+    action: str

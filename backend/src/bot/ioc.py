@@ -10,7 +10,9 @@ from src.application.interactors import (
     GetOrdersInteractor,
     GetUserInteractor,
     SetOrderStatusInteractor,
+    GetProductsInteractor,
     UpdateOrderStatusInteractor,
+    UpdateProductInteractor
 )
 from src.config import Config
 from src.infrastructure.db import new_async_session_maker, new_engine
@@ -69,7 +71,7 @@ class BotProvider(Provider):
     product_gateway = provide(
         source=ProductGateway,
         scope=Scope.REQUEST,
-        provides=AnyOf[interfaces.ProductSaver],
+        provides=AnyOf[interfaces.ProductSaver, interfaces.ProductUpdater, interfaces.ProductReader, interfaces.ProductsReader],
     )
     s3_storage_gateway = provide(
         source=S3StorageGateway,
@@ -90,4 +92,10 @@ class BotProvider(Provider):
     get_user_interactor = provide(source=GetUserInteractor, scope=Scope.REQUEST)
     create_product_interactor = provide(
         source=CreateProductInteractor, scope=Scope.REQUEST
+    )
+    get_products_interactor = provide(
+        source=GetProductsInteractor, scope=Scope.REQUEST
+    )
+    update_product_interactor = provide(
+        source=UpdateProductInteractor, scope=Scope.REQUEST
     )

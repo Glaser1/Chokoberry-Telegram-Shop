@@ -1,9 +1,14 @@
 __all__ = (
     # all DTOs
-    "TransactionManagerAsync",
     "NewOrder",
     "NewOrderItem",
+    "CartItem",
+    "AddCartItemCommand",
+    "DeleteCartCommand",
+    "DeleteCartItemCommand",
+    "TelegramAuthDTO",
     # all interfaces
+    "TransactionManagerAsync",
     "UserReader",
     "UserSaver",
     "UserUpdater",
@@ -14,13 +19,7 @@ __all__ = (
     "CartUpdater",
     "CartDeleter",
     "CartItemDeleter",
-    "CartItem",
-    "AddCartItemCommand",
-    "DeleteCartCommand",
-    "DeleteCartItemCommand",
-    "TelegramAuthDTO",
-    "ProductMacros",
-    "ProductSave",
+    "ProductSaveOrUpdate",
     "OrderReader",
     "OrderSaver",
     "OrdersReader",
@@ -28,6 +27,11 @@ __all__ = (
     "ProductSaver",
     "S3ImageSaver",
     "OrderCreatedNotifier",
+    "ProductUpdater",
+    # all schemas
+    "ProductMacros",
+    "ProductSave",
+    "ProductUpdate",
 )
 
 
@@ -59,5 +63,6 @@ from .interfaces import (
     UserReader,
     UserSaver,
     UserUpdater,
+    ProductUpdater,
 )
-from .schemas import ProductMacros, ProductSave
+from .schemas import ProductMacros, ProductSave, ProductUpdate

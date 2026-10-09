@@ -6,12 +6,23 @@ GET_ORDER_ACTION = "get_order"
 CANCEL_ORDER_ACTION = "cancel_order"
 SET_ORDER_STATUS_ACTION = "set_order_status"
 
+PRODUCTS_LIST_ACTION = "get_products"
+
 ADVANCE_ORDER_STATUS_ACTION = "update_order_status"
 CHOOSE_ORDER_STATUS_ACTION = "choose_order_status"
 
 SHOW_ORDER_FILTERS_CALLBACK_DATA = "order_status_kb"
+SHOW_PRODUCTS_CALLBACK_DATA = "products_kb"
+
+CREATE_PRODUCT_ACTION = "create_product"
+UPDATE_PRODUCT_ACTION = "update_product"
+PRODUCT_LIST_ACTION = "get_products"
+SKIP_UPDATE_STEP = "skip_step"
+BACK_TO_MAIN_MENU = "main_menu"
+PRODUCTS_LIST_ACTION = "get_products"
 
 ORDERS_PAGE_SIZE = 5
+PRODUCTS_PAGE_SIZE = 5
 TERMINAL_ORDER_STATUSES = {OrderStatus.COMPLETED, OrderStatus.CANCELLED}
 
 

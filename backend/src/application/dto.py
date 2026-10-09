@@ -94,3 +94,14 @@ class CreateProduct:
     weight: str
     macros: dict[str, Any]
     image: UploadedImage | None = None
+    
+@dataclass(slots=True)
+class UpdateProduct:
+    product_id: int
+    name: str | None = None
+    description: str | None = None
+    price: int | None = None
+    ingredients: str | None = None
+    weight: str | None = None
+    macros: dict[str, Any] | None = None
+    image: UploadedImage | None = None

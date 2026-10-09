@@ -34,7 +34,7 @@ class ProductGateway(ProductReader, ProductSaver):
         return self._to_domain(product)
 
     async def get(self) -> list[Product]:
-        stmt = select(models.Product)
+        stmt = select(models.Product).order_by(models.Product.name)
         products = await self._session.scalars(stmt)
 
         return [self._to_domain(product) for product in products]
@@ -52,3 +52,33 @@ class ProductGateway(ProductReader, ProductSaver):
         self._session.add(new_product)
         await self._session.flush()
         return self._to_domain(new_product)
+
+    async def update(self, product: Product) -> Product | None:
+        stmt = select(models.Product).where(models.Product.id == product.id)
+
+        result = await self._session.execute(stmt)
+        product_to_update = result.scalars().first()
+
+        if not product_to_update:
+            return None
+
+        product_to_update.name = product.name
+        product_to_update.description = product.description
+        product_to_update.price = product.price
+        product_to_update.ingredients = product.ingredients
+        product_to_update.weight = product.weight
+        product_to_update.macros = product.macros
+        product_to_update.image_url = product.image_url or product_to_update.image_url
+
+        updated_product = models.Product(
+            name=product.name,
+            description=product.description,
+            price=product.price,
+            ingredients=product.ingredients,
+            weight=product.weight,
+            macros=product.macros,
+            image_url=product.image_url,
+        )
+        
+        await self._session.flush()
+        return self._to_domain(updated_product)

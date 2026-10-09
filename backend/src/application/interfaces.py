@@ -54,6 +54,9 @@ class ProductsReader(Protocol):
 class ProductReader(Protocol):
     @abstractmethod
     async def get_by_id(self, product_id: int) -> Product | None: ...
+class ProductUpdater(Protocol):
+    @abstractmethod
+    async def update(self, product: Product) -> Product | None: ...
 
 
 class UserSaver(Protocol):
