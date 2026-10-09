@@ -27,7 +27,7 @@ def create_bot(config: Config):
         data_ttl=86400,
     )
     dp = Dispatcher(storage=storage)
-    dp.include_routers(admin_orders, admin_products, start_router)
+    dp.include_routers(start_router, admin_orders, admin_products)
     container = make_async_container(
         BotProvider(),
         AiogramProvider(),
