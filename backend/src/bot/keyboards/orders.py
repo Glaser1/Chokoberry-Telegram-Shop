@@ -13,6 +13,7 @@ from src.bot.constants import (
     SHOW_ORDER_FILTERS_CALLBACK_DATA,
     STATUS_LABELS,
     TERMINAL_ORDER_STATUSES,
+    BACK_TO_MAIN_MENU,
 )
 from src.bot.utils import format_price
 from src.domain import OrderStatus
@@ -21,34 +22,25 @@ from src.infrastructure import logger
 
 def build_order_status_filter_keyboard():
     builder = InlineKeyboardBuilder()
-    builder.button(
-        text="Все", callback_data=OrderListCallback(action=ORDER_LIST_ACTION)
-    )
+    builder.button(text="Все", callback_data=OrderListCallback(action=ORDER_LIST_ACTION))
     builder.button(
         text="Новые",
-        callback_data=OrderListCallback(
-            action=ORDER_LIST_ACTION, status=OrderStatus.NEW.value
-        ),
+        callback_data=OrderListCallback(action=ORDER_LIST_ACTION, status=OrderStatus.NEW.value),
     )
 
     builder.button(
         text="В доставке",
-        callback_data=OrderListCallback(
-            action=ORDER_LIST_ACTION, status=OrderStatus.DELIVERING.value
-        ),
+        callback_data=OrderListCallback(action=ORDER_LIST_ACTION, status=OrderStatus.DELIVERING.value),
     )
     builder.button(
         text="Завершенные",
-        callback_data=OrderListCallback(
-            action=ORDER_LIST_ACTION, status=OrderStatus.COMPLETED.value
-        ),
+        callback_data=OrderListCallback(action=ORDER_LIST_ACTION, status=OrderStatus.COMPLETED.value),
     )
     builder.button(
         text="Отмененные",
-        callback_data=OrderListCallback(
-            action=ORDER_LIST_ACTION, status=OrderStatus.CANCELLED.value
-        ),
+        callback_data=OrderListCallback(action=ORDER_LIST_ACTION, status=OrderStatus.CANCELLED.value),
     )
+    builder.button(text="⬅️ Назад в главное меню", callback_data=BACK_TO_MAIN_MENU)
     builder.adjust(2)
     return builder.as_markup()
 
@@ -57,9 +49,7 @@ def build_back_to_filtered_orders_keyboard(status: str | None, page: int = 0):
     builder = InlineKeyboardBuilder()
     builder.button(
         text="⬅️ К заказам категории",
-        callback_data=OrderListCallback(
-            action=ORDER_LIST_ACTION, status=status, page=page
-        ),
+        callback_data=OrderListCallback(action=ORDER_LIST_ACTION, status=status, page=page),
     )
     return builder.as_markup()
 
@@ -184,9 +174,7 @@ def build_filtered_orders_keyboard(
         buttons_row.append(
             InlineKeyboardButton(
                 text="⬅️",
-                callback_data=OrderListCallback(
-                    action=ORDER_LIST_ACTION, page=page - 1, status=status
-                ).pack(),
+                callback_data=OrderListCallback(action=ORDER_LIST_ACTION, page=page - 1, status=status).pack(),
             ),
         )
 
@@ -194,9 +182,7 @@ def build_filtered_orders_keyboard(
         buttons_row.append(
             InlineKeyboardButton(
                 text="➡️",
-                callback_data=OrderListCallback(
-                    action=ORDER_LIST_ACTION, page=page + 1, status=status
-                ).pack(),
+                callback_data=OrderListCallback(action=ORDER_LIST_ACTION, page=page + 1, status=status).pack(),
             ),
         )
 
@@ -210,3 +196,5 @@ def build_filtered_orders_keyboard(
         )
     )
     return builder.as_markup()
+
+
