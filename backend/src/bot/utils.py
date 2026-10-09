@@ -38,7 +38,6 @@ def admin_required(handler):
     ):
         user = event.from_user
         user_id = user.id if user else None
-        # config = kwargs.get("config")
         admin_ids = config.admin_ids or []
 
         if user_id not in admin_ids:
