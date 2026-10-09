@@ -62,9 +62,7 @@ class AppProvider(Provider):
         await engine.dispose()
 
     @provide(scope=Scope.APP)
-    def get_session_maker(
-        self, engine: AsyncEngine
-    ) -> async_sessionmaker[AsyncSession]:
+    def get_session_maker(self, engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
         return new_async_session_maker(engine)
 
     @provide(scope=Scope.REQUEST)
@@ -85,16 +83,12 @@ class AppProvider(Provider):
     user_gateway = provide(
         UserGateway,
         scope=Scope.REQUEST,
-        provides=AnyOf[
-            interfaces.UserReader, interfaces.UserSaver, interfaces.UserUpdater
-        ],
+        provides=AnyOf[interfaces.UserReader, interfaces.UserSaver, interfaces.UserUpdater],
     )
     product_gateway = provide(
         ProductGateway,
         scope=Scope.REQUEST,
-        provides=AnyOf[
-            interfaces.ProductReader, interfaces.ProductsReader, interfaces.ProductSaver
-        ],
+        provides=AnyOf[interfaces.ProductReader, interfaces.ProductsReader, interfaces.ProductSaver],
     )
 
     cart_gateway = provide(
@@ -135,24 +129,16 @@ class AppProvider(Provider):
     )
 
     get_user_interactor = provide(source=GetUserInteractor, scope=Scope.REQUEST)
-    authenticate_telegram_user_interactor = provide(
-        source=AuthenticateTelegramUserInteractor, scope=Scope.REQUEST
-    )
+    authenticate_telegram_user_interactor = provide(source=AuthenticateTelegramUserInteractor, scope=Scope.REQUEST)
 
     get_product_interactor = provide(source=GetProductInteractor, scope=Scope.REQUEST)
     get_products_interactor = provide(source=GetProductsInteractor, scope=Scope.REQUEST)
-    create_product_interactor = provide(
-        source=CreateProductInteractor, scope=Scope.REQUEST
-    )
+    create_product_interactor = provide(source=CreateProductInteractor, scope=Scope.REQUEST)
 
     get_cart_interactor = provide(source=GetCartInteractor, scope=Scope.REQUEST)
-    add_cart_item_interactor = provide(
-        source=AddCartItemInteractor, scope=Scope.REQUEST
-    )
+    add_cart_item_interactor = provide(source=AddCartItemInteractor, scope=Scope.REQUEST)
     delete_cart_interactor = provide(source=DeleteCartInteractor, scope=Scope.REQUEST)
-    delete_cart_item_interactor = provide(
-        source=DeleteCartItemInteractor, scope=Scope.REQUEST
-    )
+    delete_cart_item_interactor = provide(source=DeleteCartItemInteractor, scope=Scope.REQUEST)
 
     create_order_interactor = provide(source=CreateOrderFromCartInteractor, scope=Scope.REQUEST)
     get_order_by_id_interactor = provide(source=GetOrderByIdInteractor, scope=Scope.REQUEST)
@@ -162,15 +148,9 @@ class AppProvider(Provider):
     )
     cancel_pending_order_interactor = provide(source=CancelPendingOrderInteractor, scope=Scope.REQUEST)
     get_orders_interactor = provide(source=GetOrdersInteractor, scope=Scope.REQUEST)
-    update_order_status_interactor = provide(
-        source=UpdateOrderStatusInteractor, scope=Scope.REQUEST
-    )
-    set_order_status_interactor = provide(
-        source=SetOrderStatusInteractor, scope=Scope.REQUEST
-    )
-    set_order_payment_method_interactor = provide(
-        source=SetOrderPaymentMethodInteractor, scope=Scope.REQUEST
-    )
+    update_order_status_interactor = provide(source=UpdateOrderStatusInteractor, scope=Scope.REQUEST)
+    set_order_status_interactor = provide(source=SetOrderStatusInteractor, scope=Scope.REQUEST)
+    set_order_payment_method_interactor = provide(source=SetOrderPaymentMethodInteractor, scope=Scope.REQUEST)
 
     @provide(scope=Scope.REQUEST)
     async def get_telegram_init_data_validator(

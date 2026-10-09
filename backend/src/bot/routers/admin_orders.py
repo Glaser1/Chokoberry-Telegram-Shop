@@ -30,7 +30,7 @@ from src.bot.keyboards import (
 from src.bot.renderers import render_admin_order_details
 from src.bot.utils import admin_required, get_status_label
 from src.config import Config
-from src.domain import OrderStatus
+from src.domain import Order, OrderStatus
 from src.infrastructure import logger
 from src.infrastructure.exceptions import OrderStatusNotChangedError
 
@@ -38,7 +38,7 @@ admin_orders = Router()
 
 
 async def notify_customer_about_status_change(
-    bot: Bot, order, get_user_interactor: FromDishka[GetUserInteractor]
+    bot: Bot, order: Order, get_user_interactor: FromDishka[GetUserInteractor]
 ) -> None:
     logger.info(
         "Preparing customer status notification: order_id=%s order_number=%s customer_tg_user_id=%s status=%s",
@@ -79,9 +79,7 @@ async def notify_customer_about_status_change(
     )
 
 
-@admin_orders.callback_query(
-    OrderActionCallback.filter(F.action == ADVANCE_ORDER_STATUS_ACTION)
-)
+@admin_orders.callback_query(OrderActionCallback.filter(F.action == ADVANCE_ORDER_STATUS_ACTION))
 @admin_required
 async def advance_order_status_handler(
     callback: types.CallbackQuery,
@@ -123,9 +121,7 @@ async def advance_order_status_handler(
         await callback.answer("У заказа уже финальный статус", show_alert=True)
         return
 
-    back_to_orders_keyboard = build_back_to_filtered_orders_keyboard(
-        callback_data.list_status, callback_data.page
-    )
+    back_to_orders_keyboard = build_back_to_filtered_orders_keyboard(callback_data.list_status, callback_data.page)
 
     try:
         updated_order = await update_order_status_interactor(callback_data.order_id)
@@ -166,9 +162,7 @@ async def advance_order_status_handler(
     await notify_customer_about_status_change(bot, updated_order, get_user_interactor)
 
 
-@admin_orders.callback_query(
-    OrderActionCallback.filter(F.action == SET_ORDER_STATUS_ACTION)
-)
+@admin_orders.callback_query(OrderActionCallback.filter(F.action == SET_ORDER_STATUS_ACTION))
 @admin_required
 async def set_order_status_handler(
     callback: types.CallbackQuery,
@@ -219,14 +213,10 @@ async def set_order_status_handler(
         await callback.answer()
         return
 
-    back_to_orders_keyboard = build_back_to_filtered_orders_keyboard(
-        callback_data.list_status, callback_data.page
-    )
+    back_to_orders_keyboard = build_back_to_filtered_orders_keyboard(callback_data.list_status, callback_data.page)
 
     try:
-        updated_order = await set_order_interactor(
-            callback_data.order_id, status=status
-        )
+        updated_order = await set_order_interactor(callback_data.order_id, status=status)
     except OrderStatusNotChangedError:
         logger.info(
             "Manual order status change rejected: target status is equal to the current one order_id=%s target_status=%s",
@@ -263,9 +253,7 @@ async def set_order_status_handler(
     await notify_customer_about_status_change(bot, updated_order, get_user_interactor)
 
 
-@admin_orders.callback_query(
-    OrderActionCallback.filter(F.action == CANCEL_ORDER_ACTION)
-)
+@admin_orders.callback_query(OrderActionCallback.filter(F.action == CANCEL_ORDER_ACTION))
 @admin_required
 async def confirm_order_cancellation_handler(
     callback: types.CallbackQuery,
@@ -282,14 +270,10 @@ async def confirm_order_cancellation_handler(
         callback_data.list_status,
         callback_data.page,
     )
-    back_to_orders_keyboard = build_back_to_filtered_orders_keyboard(
-        callback_data.list_status, callback_data.page
-    )
+    back_to_orders_keyboard = build_back_to_filtered_orders_keyboard(callback_data.list_status, callback_data.page)
 
     try:
-        updated_order = await set_order_interactor(
-            callback_data.order_id, status=OrderStatus.CANCELLED
-        )
+        updated_order = await set_order_interactor(callback_data.order_id, status=OrderStatus.CANCELLED)
     except OrderStatusNotChangedError:
         logger.info(
             "Order cancellation rejected: order is already cancelled order_id=%s",
@@ -321,9 +305,7 @@ async def confirm_order_cancellation_handler(
     await notify_customer_about_status_change(bot, updated_order, get_user_interactor)
 
 
-@admin_orders.callback_query(
-    OrderActionCallback.filter(F.action == CHOOSE_ORDER_STATUS_ACTION)
-)
+@admin_orders.callback_query(OrderActionCallback.filter(F.action == CHOOSE_ORDER_STATUS_ACTION))
 @admin_required
 async def choose_order_status_handler(
     callback: types.CallbackQuery,
@@ -364,9 +346,7 @@ async def show_order_details_handler(
     order = await get_order_interactor(order_id)
 
     if order is None:
-        logger.warning(
-            "Order details request failed: order not found order_id=%s", order_id
-        )
+        logger.warning("Order details request failed: order not found order_id=%s", order_id)
         await callback.message.edit_text("Заказ не найден или был удален")
         await callback.answer()
         return
@@ -395,11 +375,7 @@ async def show_filtered_orders_handler(
     )
 
     try:
-        status = (
-            OrderStatus(callback_data.status)
-            if callback_data.status is not None
-            else None
-        )
+        status = OrderStatus(callback_data.status) if callback_data.status is not None else None
     except ValueError:
         logger.warning(
             "Filtered orders request rejected: invalid status=%s admin_id=%s",
@@ -409,7 +385,7 @@ async def show_filtered_orders_handler(
         await callback.answer(text="Некорректный фильтр заказов", show_alert=True)
         return
 
-    orders = await get_orders_interactor(status=status)
+    orders: list[Order] = await get_orders_interactor(status=status)
     logger.info(
         "Filtered orders loaded: admin_id=%s status=%s page=%s orders_count=%s",
         callback.from_user.id,
