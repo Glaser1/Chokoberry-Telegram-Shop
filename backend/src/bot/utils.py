@@ -1,4 +1,5 @@
 from functools import wraps
+from typing import Any
 
 from aiogram import types
 from dishka import FromDishka
@@ -26,6 +27,16 @@ def get_status_label(status: OrderStatus) -> str:
 
 def get_payment_method_label(payment_method: PaymentMethod) -> str:
     return PAYMENT_METHOD_LABELS.get(payment_method, payment_method.value)
+
+
+def format_field(data: dict[str, Any], label: str, key: str, unit: str = "") -> str:
+    value = data.get(key)
+    if value is None or value == "":
+        value = "None"
+    else:
+        value = f"{value}{unit}"
+
+    return f"{label}: {value}"
 
 
 def admin_required(handler):
@@ -73,9 +84,7 @@ def admin_required(handler):
                 event.data,
             )
         elif isinstance(event, types.Message):
-            logger.debug(
-                "Accepted admin message: user_id=%s text=%s", user_id, event.text
-            )
+            logger.debug("Accepted admin message: user_id=%s text=%s", user_id, event.text)
 
         return await handler(event, config, *args, **kwargs)
 

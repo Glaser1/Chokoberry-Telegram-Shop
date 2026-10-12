@@ -5,6 +5,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.utils.chat_action import ChatActionSender
 from dishka import FromDishka
 from pydantic import ValidationError
+from sqlalchemy import desc
 
 from src.application.dto import UpdateProduct, UploadedImage
 from src.application.interactors import GetCategoriesInteractor, GetProductsInteractor, UpdateProductInteractor
@@ -28,7 +29,7 @@ from src.bot.keyboards import (
 )
 from src.bot.routers.products import admin_products
 from src.bot.states import PRODUCT_STATE_HELP_TEXT, PRODUCT_STATE_ORDER, STATE_MAPPER, UpdateProductForm
-from src.bot.utils import admin_required
+from src.bot.utils import admin_required, format_field
 from src.config import Config
 from src.infrastructure import logger
 
@@ -140,17 +141,20 @@ async def skip_update_step(
     else:
         kb = build_check_input_product_data_keyboard()
         data = await state.get_data()
-        help_text = "\n".join([
-            f"Название: {data.get('name')}",
-            f"Описание: {data.get('description')}",
-            f"Цена: {data.get('price')} ₽",
-            f"Ингредиенты: {data.get('ingredients')}",
-            f"Жиры: {data.get('fat')}г",
-            f"Углеводы: {data.get('carbs')}г",
-            f"Белки: {data.get('protein')}г",
-            f"Калории: {data.get('kcal')}\n",
-            "Подтверждаете данные?",
-        ])
+
+        fields = [
+            format_field(data, "Название", "name"),
+            format_field(data, "Описание", "description"),
+            format_field(data, "Цена", "price", " ₽"),
+            format_field(data, "Ингредиенты", "ingredients"),
+            format_field(data, "Жиры", "fat", " г"),
+            format_field(data, "Углеводы", "carbs", " г"),
+            format_field(data, "Белки", "protein", " г"),
+            format_field(data, "Калории", "kcal"),
+            format_field(data, "Категория", "category_title"),
+        ]
+
+        help_text = "\n".join(fields) + "\n\nПодтверждаете данные?"
 
     await state.set_state(STATE_MAPPER.get(next_state, next_state))
 
@@ -400,6 +404,7 @@ async def update_category(
     state: FSMContext,
 ):
     await state.update_data(category_id=callback_data.category_id)
+    await state.update_data(category_title=callback_data.category_title)
     async with ChatActionSender.typing(bot=bot, chat_id=callback.message.chat.id):
         await callback.message.answer(
             "Приложите изображение товара (файлом, без сжатия) или пропустите шаг:",
@@ -433,17 +438,21 @@ async def update_image(
     await state.update_data(image=image_id)
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         data = await state.get_data()
-        text = "\n".join([
-            f"Название: {data.get('name')}",
-            f"Описание: {data.get('description')}",
-            f"Цена: {data.get('price')} ₽",
-            f"Ингредиенты: {data.get('ingredients')}",
-            f"Жиры: {data.get('fat')}г",
-            f"Углеводы: {data.get('carbs')}г",
-            f"Белки: {data.get('protein')}г",
-            f"Калории: {data.get('kcal')}",
-            f"Категория: {data.get('category_id')}\nПодтверждаете данные?",
-        ])
+
+        fields = [
+            format_field(data, "Название", "name"),
+            format_field(data, "Описание", "description"),
+            format_field(data, "Цена", "price", " ₽"),
+            format_field(data, "Ингредиенты", "ingredients"),
+            format_field(data, "Жиры", "fat", " г"),
+            format_field(data, "Углеводы", "carbs", " г"),
+            format_field(data, "Белки", "protein", " г"),
+            format_field(data, "Калории", "kcal"),
+            format_field(data, "Категория", "category_title"),
+        ]
+
+        text = "\n".join(fields) + "\n\nПодтверждаете данные?"
+
         await message.answer(text=text, reply_markup=build_check_input_product_data_keyboard())
     await state.set_state(UpdateProductForm.check_state)
 

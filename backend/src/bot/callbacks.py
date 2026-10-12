@@ -27,4 +27,5 @@ class UpdateProductCallback(CallbackData, prefix="prod"):
 
 class CategorySelectCallback(CallbackData, prefix="category"):
     category_id: int
+    category_title: str
     action: str

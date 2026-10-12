@@ -23,12 +23,13 @@ def build_categories_list_button(categories: list[Category], on_update: bool = F
                 callback_data=CategorySelectCallback(
                     action=CHOOSE_CATEGORY_ACTION,
                     category_id=category.id,
+                    category_title=category.title,
                 ).pack(),
             )
         )
     if on_update:
         builder.attach(build_product_updating_cancellation_button())
-        
+
     return builder.as_markup()
 
 

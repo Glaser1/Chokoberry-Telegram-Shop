@@ -1,8 +1,10 @@
 from aiogram.fsm.state import State, StatesGroup
 
+
 class CategoryForm(StatesGroup):
     title = State()
     check_state = State()
+
 
 class ProductForm(StatesGroup):
     name = State()
@@ -15,6 +17,7 @@ class ProductForm(StatesGroup):
     protein = State()
     kcal = State()
     category_id = State()
+    category_title = State()
     image = State()
     check_state = State()
 
@@ -31,6 +34,7 @@ class UpdateProductForm(StatesGroup):
     protein = State()
     kcal = State()
     category_id = State()
+    category_title = State()
     image = State()
     check_state = State()
 
