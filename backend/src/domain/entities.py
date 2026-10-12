@@ -12,6 +12,8 @@ class Product:
     ingredients: str
     weight: str
     macros: dict[str, Any]
+    category_title: str | None = None
+    category_id: int | None = None
     image_url: str | None = None
     id: int | None = None
 
@@ -116,4 +118,10 @@ class TgUser:
     tg_user_id: int
     username: str | None = None
     phone: str | None = None
+    id: int | None = None
+
+
+@dataclass(slots=True)
+class Category:
+    title: str
     id: int | None = None

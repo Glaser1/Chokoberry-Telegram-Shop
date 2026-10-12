@@ -7,6 +7,7 @@ __all__ = (
     "DeleteCartCommand",
     "DeleteCartItemCommand",
     "TelegramAuthDTO",
+    "NewCategory",
     # all interfaces
     "TransactionManagerAsync",
     "UserReader",
@@ -43,6 +44,7 @@ from .dto import (
     NewOrder,
     NewOrderItem,
     TelegramAuthDTO,
+    NewCategory
 )
 from .interfaces import (
     CartDeleter,

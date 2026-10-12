@@ -1,3 +1,4 @@
+from sqlalchemy.orm import joinedload
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,10 +22,14 @@ class ProductGateway(ProductReader, ProductSaver):
             image_url=product.image_url,
             weight=product.weight,
             macros=product.macros or {},
+            category_title=product.category.title if product.category else None,
+            category_id=product.category_id if product.category else None,
         )
 
     async def get_by_id(self, product_id: int) -> Product | None:
-        stmt = select(models.Product).where(models.Product.id == product_id)
+        stmt = (
+            select(models.Product).options(joinedload(models.Product.category)).where(models.Product.id == product_id)
+        )
         result = await self._session.execute(stmt)
         product = result.scalars().first()
 
@@ -34,7 +39,7 @@ class ProductGateway(ProductReader, ProductSaver):
         return self._to_domain(product)
 
     async def get(self) -> list[Product]:
-        stmt = select(models.Product).order_by(models.Product.name)
+        stmt = select(models.Product).options(joinedload(models.Product.category)).order_by(models.Product.name)
         products = await self._session.scalars(stmt)
 
         return [self._to_domain(product) for product in products]
@@ -48,9 +53,11 @@ class ProductGateway(ProductReader, ProductSaver):
             weight=product.weight,
             macros=product.macros,
             image_url=product.image_url,
+            category_id=product.category_id,
         )
         self._session.add(new_product)
         await self._session.flush()
+        await self._session.refresh(new_product, attribute_names=["category"])
         return self._to_domain(new_product)
 
     async def update(self, product: Product) -> Product | None:
@@ -69,16 +76,8 @@ class ProductGateway(ProductReader, ProductSaver):
         product_to_update.weight = product.weight
         product_to_update.macros = product.macros
         product_to_update.image_url = product.image_url or product_to_update.image_url
+        product_to_update.category_id = product.category_id or product_to_update.category_id
 
-        updated_product = models.Product(
-            name=product.name,
-            description=product.description,
-            price=product.price,
-            ingredients=product.ingredients,
-            weight=product.weight,
-            macros=product.macros,
-            image_url=product.image_url,
-        )
-        
         await self._session.flush()
-        return self._to_domain(updated_product)
+        await self._session.refresh(product_to_update, attribute_names=["category"])
+        return self._to_domain(product_to_update)

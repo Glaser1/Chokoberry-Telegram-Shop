@@ -1,5 +1,8 @@
 from aiogram.fsm.state import State, StatesGroup
 
+class CategoryForm(StatesGroup):
+    title = State()
+    check_state = State()
 
 class ProductForm(StatesGroup):
     name = State()
@@ -7,11 +10,12 @@ class ProductForm(StatesGroup):
     price = State()
     ingredients = State()
     weight = State()
-    image = State()
     fat = State()
     carbs = State()
     protein = State()
     kcal = State()
+    category_id = State()
+    image = State()
     check_state = State()
 
 
@@ -22,15 +26,16 @@ class UpdateProductForm(StatesGroup):
     price = State()
     ingredients = State()
     weight = State()
-    image = State()
     fat = State()
     carbs = State()
     protein = State()
     kcal = State()
+    category_id = State()
+    image = State()
     check_state = State()
 
 
-STATES_ORDER = {
+PRODUCT_STATE_ORDER = {
     "UpdateProductForm:name": "UpdateProductForm:description",
     "UpdateProductForm:description": "UpdateProductForm:price",
     "UpdateProductForm:price": "UpdateProductForm:ingredients",
@@ -39,11 +44,12 @@ STATES_ORDER = {
     "UpdateProductForm:fat": "UpdateProductForm:carbs",
     "UpdateProductForm:carbs": "UpdateProductForm:protein",
     "UpdateProductForm:protein": "UpdateProductForm:kcal",
-    "UpdateProductForm:kcal": "UpdateProductForm:image",
+    "UpdateProductForm:kcal": "UpdateProductForm:category_id",
+    "UpdateProductForm:category_id": "UpdateProductForm:image",
     "UpdateProductForm:image": "UpdateProductForm:check_state",
 }
 
-NEXT_USER_STATE_INPUT_ORDER = {
+PRODUCT_STATE_HELP_TEXT = {
     "UpdateProductForm:description": "Введите описание товара или пропустите шаг:",
     "UpdateProductForm:price": "Укажите цену за товар или пропустите шаг",
     "UpdateProductForm:ingredients": "Укажите список ингредиентов или пропустите шаг",
@@ -52,17 +58,19 @@ NEXT_USER_STATE_INPUT_ORDER = {
     "UpdateProductForm:carbs": "Укажите содержание углеводов (в граммах) или пропустите шаг",
     "UpdateProductForm:protein": "Укажите содержание белка (в граммах) или пропустите шаг",
     "UpdateProductForm:kcal": "Укажите количество калорий или пропустите шаг",
+    "UpdateProductForm:category_id": "Выберите категорию или пропустите шаг",
     "UpdateProductForm:image": "Приложите изображение товара (файлом, без сжатия) или пропустите шаг",
 }
 
-STATES_MAPPER = {
-    "UpdateProductForm:price": UpdateProductForm.price,
+STATE_MAPPER = {
     "UpdateProductForm:description": UpdateProductForm.description,
+    "UpdateProductForm:price": UpdateProductForm.price,
     "UpdateProductForm:ingredients": UpdateProductForm.ingredients,
     "UpdateProductForm:weight": UpdateProductForm.weight,
-    "UpdateProductForm:image": UpdateProductForm.image,
     "UpdateProductForm:fat": UpdateProductForm.fat,
     "UpdateProductForm:carbs": UpdateProductForm.carbs,
     "UpdateProductForm:protein": UpdateProductForm.protein,
     "UpdateProductForm:kcal": UpdateProductForm.kcal,
+    "UpdateProductForm:category_id": UpdateProductForm.category_id,
+    "UpdateProductForm:image": UpdateProductForm.image,
 }

@@ -40,6 +40,7 @@ class CreateProductInteractor:
             weight=dto.weight,
             macros=dto.macros,
             image_url=s3_key,
+            category_id=dto.category_id,
         )
 
         saved_product = await self._product_saver.save(new_product)
@@ -54,4 +55,6 @@ class CreateProductInteractor:
             ingredients=saved_product.ingredients,
             macros=saved_product.macros,
             image_url=saved_product.image_url,
+            category_title=saved_product.category_title,
+            category_id=saved_product.category_id,
         )

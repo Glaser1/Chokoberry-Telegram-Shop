@@ -15,6 +15,8 @@ class ProductSave(BaseModel):
     ingredients: str = Field(max_length=255)
     weight: str = Field(max_length=16)
     macros: ProductMacros
+    category_id: int
+
 
 class ProductUpdate(BaseModel):
     id: int
@@ -24,3 +26,4 @@ class ProductUpdate(BaseModel):
     ingredients: str | None = Field(max_length=255)
     weight: str | None = Field(max_length=16)
     macros: ProductMacros | None = None
+    category_id: int | None = None

@@ -93,15 +93,23 @@ class CreateProduct:
     ingredients: str
     weight: str
     macros: dict[str, Any]
+    category_id: int
     image: UploadedImage | None = None
-    
+
+
 @dataclass(slots=True)
 class UpdateProduct:
-    product_id: int
+    product_id: int | None = None
     name: str | None = None
     description: str | None = None
     price: int | None = None
     ingredients: str | None = None
     weight: str | None = None
     macros: dict[str, Any] | None = None
+    category_id: int | None = None
     image: UploadedImage | None = None
+
+
+@dataclass(slots=True)
+class NewCategory:
+    title: str

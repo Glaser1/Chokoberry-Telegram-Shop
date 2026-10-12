@@ -52,8 +52,17 @@ class Product(CustomBaseModel):
     image_url: Mapped[str] = mapped_column(String(512), nullable=False)
     order_items: Mapped[list[OrderItem]] = relationship(back_populates="product")
     cart_items: Mapped[list[CartItem]] = relationship(back_populates="product")
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="RESTRICT"))
+    category: Mapped[Category] = relationship(back_populates="products")
 
     __table_args__ = (CheckConstraint("price > 0", name="ck_products_price_positive"),)
+
+
+class Category(CustomBaseModel):
+    __tablename__ = "categories"
+
+    title: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    products: Mapped[list[Product]] = relationship(back_populates="category", passive_deletes="all")
 
 
 class Order(CustomBaseModel):

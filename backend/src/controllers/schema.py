@@ -34,7 +34,8 @@ class ProductRead(BaseModel):
     image_url: str | None = Field(default=None, max_length=512)
     weight: str
     macros: dict[str, Any]
-
+    category_title: str | None = None
+    category_id: int | None = None
 
 class CartItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)

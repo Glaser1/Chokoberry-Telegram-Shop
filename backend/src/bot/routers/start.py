@@ -11,6 +11,7 @@ from src.bot.constants import (
     CREATE_PRODUCT_ACTION,
     PRODUCT_LIST_ACTION,
     SHOW_ORDER_FILTERS_CALLBACK_DATA,
+    ADD_CATEGORY,
 )
 from src.config import Config
 from src.infrastructure import logger
@@ -32,6 +33,11 @@ def build_start_keyboard():
         text="Изменить продукт",
         callback_data=ProductsListCallback(action=PRODUCT_LIST_ACTION),
     )
+    builder.button(
+        text="Добавить категорию",
+        callback_data=ADD_CATEGORY,
+    )
+    builder.adjust(2)
     return builder.as_markup()
 
 

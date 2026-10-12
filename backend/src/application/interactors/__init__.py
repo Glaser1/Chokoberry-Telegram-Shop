@@ -18,6 +18,8 @@ __all__ = (
     "CancelPendingOrderInteractor",
     "GetOrderByCustomerSnapshotUserIdInteractor",
     "UpdateProductInteractor",
+    "CreateCategoryInteractor",
+    "GetCategoriesInteractor"
 )
 
 
@@ -25,6 +27,7 @@ from .add_cart_item import AddCartItemInteractor
 from .add_product import CreateProductInteractor
 from .authenticate_telegram_user import AuthenticateTelegramUserInteractor
 from .cancel_pending_order import CancelPendingOrderInteractor
+from .create_category import CreateCategoryInteractor
 from .create_order_from_cart import CreateOrderFromCartInteractor
 from .delete_cart import DeleteCartInteractor
 from .delete_from_cart import DeleteCartItemInteractor
@@ -39,3 +42,4 @@ from .set_order_payment_method import SetOrderPaymentMethodInteractor
 from .set_order_status import SetOrderStatusInteractor
 from .update_order_status import UpdateOrderStatusInteractor
 from .update_product import UpdateProductInteractor
+from .get_categories import GetCategoriesInteractor

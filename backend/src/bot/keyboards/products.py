@@ -1,15 +1,35 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from src.bot.callbacks import ProductsListCallback, UpdateProductCallback
+from src.bot.callbacks import ProductsListCallback, UpdateProductCallback, CategorySelectCallback
 from src.bot.constants import (
     BACK_TO_MAIN_MENU,
     PRODUCT_LIST_ACTION,
     PRODUCTS_PAGE_SIZE,
     SKIP_UPDATE_STEP,
     UPDATE_PRODUCT_ACTION,
+    CHOOSE_CATEGORY_ACTION,
 )
-from src.domain.entities import Product
+from src.domain.entities import Product, Category
+
+
+def build_categories_list_button(categories: list[Category], on_update: bool = False):
+    builder = InlineKeyboardBuilder()
+
+    for category in categories:
+        builder.row(
+            InlineKeyboardButton(
+                text=f"{category.title}",
+                callback_data=CategorySelectCallback(
+                    action=CHOOSE_CATEGORY_ACTION,
+                    category_id=category.id,
+                ).pack(),
+            )
+        )
+    if on_update:
+        builder.attach(build_product_updating_cancellation_button())
+        
+    return builder.as_markup()
 
 
 def build_return_to_main_menu():
@@ -40,7 +60,7 @@ def build_product_updating_cancellation_button():
         text="Отменить и вернуться в главное меню",
         callback_data=BACK_TO_MAIN_MENU,
     )
-    return builder.as_markup()
+    return builder
 
 
 def build_products_list_button(
@@ -90,9 +110,9 @@ def build_products_list_button(
 
 
 def build_check_input_product_data_keyboard():
-    kb_list = [
+    buttons = [
         [InlineKeyboardButton(text="✅Все верно", callback_data="correct")],
         [InlineKeyboardButton(text="❌Заполнить сначала", callback_data="incorrect")],
     ]
-    keyboard = InlineKeyboardMarkup(inline_keyboard=kb_list)
+    keyboard = InlineKeyboardMarkup(inline_keyboard=buttons)
     return keyboard

@@ -7,18 +7,27 @@ from dishka import FromDishka
 from pydantic import ValidationError
 
 from src.application.dto import UpdateProduct, UploadedImage
-from src.application.interactors import UpdateProductInteractor, GetProductsInteractor
+from src.application.interactors import GetCategoriesInteractor, GetProductsInteractor, UpdateProductInteractor
 from src.application.schemas import ProductUpdate
-from src.bot.callbacks import ProductsListCallback, UpdateProductCallback
-from src.bot.constants import CANCEL_ORDER_CREATION_ACTION, PRODUCT_LIST_ACTION, SKIP_UPDATE_STEP, UPDATE_PRODUCT_ACTION
+from src.bot.callbacks import CategorySelectCallback, ProductsListCallback, UpdateProductCallback
+from src.bot.constants import (
+    CANCEL_ORDER_CREATION_ACTION,
+    CHOOSE_CATEGORY_ACTION,
+    DESCRIPTION_MAX_LENGTH,
+    INGREDIENTS_MAX_LENGTH,
+    PRODUCT_LIST_ACTION,
+    SKIP_UPDATE_STEP,
+    UPDATE_PRODUCT_ACTION,
+)
 from src.bot.keyboards import (
+    build_categories_list_button,
+    build_check_input_product_data_keyboard,
     build_product_updating_cancellation_button,
     build_products_list_button,
-    build_check_input_product_data_keyboard,
     build_return_to_main_menu,
 )
 from src.bot.routers.products import admin_products
-from src.bot.states import NEXT_USER_STATE_INPUT_ORDER, STATES_MAPPER, STATES_ORDER, UpdateProductForm
+from src.bot.states import PRODUCT_STATE_HELP_TEXT, PRODUCT_STATE_ORDER, STATE_MAPPER, UpdateProductForm
 from src.bot.utils import admin_required
 from src.config import Config
 from src.infrastructure import logger
@@ -69,7 +78,7 @@ async def start_product_updating(message: types.Message, bot: Bot, state: FSMCon
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         await message.edit_text(
             "Укажите новое имя или пропустите шаг:",
-            reply_markup=build_product_updating_cancellation_button(),
+            reply_markup=build_product_updating_cancellation_button().as_markup(),
         )
     await state.set_state(UpdateProductForm.name)
 
@@ -102,7 +111,7 @@ async def update_name(
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         await message.answer(
             "Введите описание товара или пропустите шаг:",
-            reply_markup=build_product_updating_cancellation_button(),
+            reply_markup=build_product_updating_cancellation_button().as_markup(),
         )
 
     await state.set_state(UpdateProductForm.description)
@@ -111,20 +120,25 @@ async def update_name(
 @admin_products.callback_query(F.data == SKIP_UPDATE_STEP)
 @admin_required
 async def skip_update_step(
-    callback: types.CallbackQuery, config: FromDishka[Config], bot: FromDishka[Bot], state: FSMContext
+    callback: types.CallbackQuery,
+    config: FromDishka[Config],
+    bot: FromDishka[Bot],
+    interactor: FromDishka[GetCategoriesInteractor],
+    state: FSMContext,
 ):
     current_state = await state.get_state()
-    next_state = STATES_ORDER.get(str(current_state), current_state)
+    next_state = PRODUCT_STATE_ORDER.get(str(current_state), str(current_state))
+    help_text = PRODUCT_STATE_HELP_TEXT.get(next_state)
 
-    if next_state != "UpdateProductForm:check_state":
-        help_text = NEXT_USER_STATE_INPUT_ORDER.get(next_state)
-        async with ChatActionSender.typing(bot=bot, chat_id=callback.message.chat.id):
-            await callback.message.answer(
-                help_text,
-                reply_markup=build_product_updating_cancellation_button(),
-            )
+    if next_state == "UpdateProductForm:category_id":
+        categories = await interactor()
+        kb = build_categories_list_button(categories, on_update=True)
+
+    elif next_state != "UpdateProductForm:check_state":
+        kb = build_product_updating_cancellation_button().as_markup()
 
     else:
+        kb = build_check_input_product_data_keyboard()
         data = await state.get_data()
         help_text = "\n".join([
             f"Название: {data.get('name')}",
@@ -137,13 +151,14 @@ async def skip_update_step(
             f"Калории: {data.get('kcal')}\n",
             "Подтверждаете данные?",
         ])
-        async with ChatActionSender.typing(bot=bot, chat_id=callback.message.chat.id):
-            await callback.message.answer(
-                help_text,
-                reply_markup=build_check_input_product_data_keyboard(),
-            )
 
-    await state.set_state(STATES_MAPPER.get(next_state, next_state))
+    await state.set_state(STATE_MAPPER.get(next_state, next_state))
+
+    async with ChatActionSender.typing(bot=bot, chat_id=callback.message.chat.id):
+        await callback.message.answer(
+            help_text,
+            reply_markup=kb,
+        )
 
 
 @admin_products.message(F.text, UpdateProductForm.description)
@@ -158,8 +173,8 @@ async def update_description(
 
     if description and description.strip():
         description = description.strip()
-        if len(description) > 255:
-            await message.answer("Описание должно быть не длинее 255 символов.")
+        if len(description) > DESCRIPTION_MAX_LENGTH:
+            await message.answer(f"Описание должно быть не длинее {DESCRIPTION_MAX_LENGTH} символов.")
             return
     else:
         await message.answer("Описание не может быть пустым.")
@@ -169,7 +184,7 @@ async def update_description(
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         await message.answer(
             "Укажите цену за товар или пропустите шаг:",
-            reply_markup=build_product_updating_cancellation_button(),
+            reply_markup=build_product_updating_cancellation_button().as_markup(),
         )
     await state.set_state(UpdateProductForm.price)
 
@@ -202,7 +217,7 @@ async def update_price(
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         await message.answer(
             "Укажите список ингредиентов или пропустите шаг:",
-            reply_markup=build_product_updating_cancellation_button(),
+            reply_markup=build_product_updating_cancellation_button().as_markup(),
         )
     await state.set_state(UpdateProductForm.ingredients)
 
@@ -222,15 +237,15 @@ async def update_ingredients(
         return
     ingredients = ingredients.strip()
 
-    if len(ingredients) > 255:
-        await message.answer("Список ингредиентов должен быть не длинее 255 символов.")
+    if len(ingredients) > INGREDIENTS_MAX_LENGTH:
+        await message.answer(f"Список ингредиентов должен быть не длинее {INGREDIENTS_MAX_LENGTH} символов.")
         return
 
     await state.update_data(ingredients=ingredients)
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         await message.answer(
             "Укажите вес товара или пропустите шаг:",
-            reply_markup=build_product_updating_cancellation_button(),
+            reply_markup=build_product_updating_cancellation_button().as_markup(),
         )
     await state.set_state(UpdateProductForm.weight)
 
@@ -257,7 +272,7 @@ async def update_weight(
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         await message.answer(
             "Укажите содержание жира (в граммах) или пропустите шаг:",
-            reply_markup=build_product_updating_cancellation_button(),
+            reply_markup=build_product_updating_cancellation_button().as_markup(),
         )
     await state.set_state(UpdateProductForm.fat)
 
@@ -284,7 +299,7 @@ async def update_fat(
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         await message.answer(
             "Укажите содержание углеводов (в граммах) или пропустите шаг:",
-            reply_markup=build_product_updating_cancellation_button(),
+            reply_markup=build_product_updating_cancellation_button().as_markup(),
         )
     await state.set_state(UpdateProductForm.carbs)
 
@@ -311,7 +326,7 @@ async def update_carbs(
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         await message.answer(
             "Укажите содержание белка (в граммах) или пропустите шаг:",
-            reply_markup=build_product_updating_cancellation_button(),
+            reply_markup=build_product_updating_cancellation_button().as_markup(),
         )
     await state.set_state(UpdateProductForm.protein)
 
@@ -338,7 +353,7 @@ async def update_protein(
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         await message.answer(
             "Укажите количество калорий или пропустите шаг:",
-            reply_markup=build_product_updating_cancellation_button(),
+            reply_markup=build_product_updating_cancellation_button().as_markup(),
         )
     await state.set_state(UpdateProductForm.kcal)
 
@@ -349,6 +364,7 @@ async def update_kcal(
     message: types.Message,
     config: FromDishka[Config],
     bot: FromDishka[Bot],
+    interactor: FromDishka[GetCategoriesInteractor],
     state: FSMContext,
 ):
     kcal = message.text.strip()
@@ -362,10 +378,32 @@ async def update_kcal(
         return
 
     await state.update_data(kcal=kcal)
+
+    categories = await interactor()
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         await message.answer(
+            "Выберите категорию товара или пропустите шаг:",
+            reply_markup=build_categories_list_button(categories, on_update=True),
+        )
+    await state.set_state(UpdateProductForm.category_id)
+
+
+@admin_products.callback_query(
+    CategorySelectCallback.filter(F.action == CHOOSE_CATEGORY_ACTION), UpdateProductForm.category_id
+)
+@admin_required
+async def update_category(
+    callback: types.CallbackQuery,
+    config: FromDishka[Config],
+    callback_data: CategorySelectCallback,
+    bot: FromDishka[Bot],
+    state: FSMContext,
+):
+    await state.update_data(category_id=callback_data.category_id)
+    async with ChatActionSender.typing(bot=bot, chat_id=callback.message.chat.id):
+        await callback.message.answer(
             "Приложите изображение товара (файлом, без сжатия) или пропустите шаг:",
-            reply_markup=build_product_updating_cancellation_button(),
+            reply_markup=build_product_updating_cancellation_button().as_markup(),
         )
     await state.set_state(UpdateProductForm.image)
 
@@ -403,11 +441,10 @@ async def update_image(
             f"Жиры: {data.get('fat')}г",
             f"Углеводы: {data.get('carbs')}г",
             f"Белки: {data.get('protein')}г",
-            f"Калории: {data.get('kcal')}\n",
-            "Подтверждаете данные?",
+            f"Калории: {data.get('kcal')}",
+            f"Категория: {data.get('category_id')}\nПодтверждаете данные?",
         ])
         await message.answer(text=text, reply_markup=build_check_input_product_data_keyboard())
-
     await state.set_state(UpdateProductForm.check_state)
 
 
@@ -436,6 +473,7 @@ async def check_state(
         "id": product_form_data.get("id"),
         "name": product_form_data.get("name"),
         "description": product_form_data.get("description"),
+        "category_id": product_form_data.get("category_id"),
         "price": product_form_data.get("price"),
         "ingredients": product_form_data.get("ingredients"),
         "weight": f"{product_form_data.get('weight')}g",
@@ -450,7 +488,7 @@ async def check_state(
     try:
         payload = ProductUpdate.model_validate(product_data)
     except ValidationError as err:
-        logger.warning("Product input data validation error: error=%s", err)
+        logger.warning("Product input data validation error: %s", err)
         await callback.message.edit_text(
             "Сохранение товара невозможно. Проверьте корректность введенных данных",
             reply_markup=build_return_to_main_menu(),
@@ -465,6 +503,7 @@ async def check_state(
         weight=payload.weight,
         price=payload.price,
         ingredients=payload.ingredients,
+        category_id=payload.category_id,
         macros=payload.macros.model_dump() if payload.macros else None,
     )
 
@@ -487,7 +526,7 @@ async def check_state(
     try:
         await interactor(dto=product_dto)
     except Exception as err:
-        logger.warning("Error saving product error=%s", err)
+        logger.warning("Error saving product: %s", err)
         await callback.message.edit_text(
             "Обновление товара в данный момент невозможно. Попробуйте попытку позже",
             reply_markup=build_return_to_main_menu(),

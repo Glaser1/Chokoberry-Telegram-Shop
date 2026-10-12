@@ -9,7 +9,8 @@ __all__ = (
     "build_product_updating_cancellation_button",
     "build_products_list_button",
     "build_check_input_product_data_keyboard",
-    "build_return_to_main_menu"
+    "build_return_to_main_menu",
+    "build_categories_list_button"
 )
 
 from src.bot.keyboards.orders import (
@@ -25,5 +26,6 @@ from src.bot.keyboards.products import (
     build_product_creation_cancellation_button,
     build_product_updating_cancellation_button,
     build_products_list_button,
-    build_return_to_main_menu
+    build_return_to_main_menu,
+    build_categories_list_button
 )

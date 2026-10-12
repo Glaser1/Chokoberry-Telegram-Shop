@@ -46,6 +46,7 @@ class UpdateProductInteractor:
             weight=dto.weight or product.weight,
             macros=dto.macros or product.macros,
             image_url=s3_key or product.image_url,
+            category_id=dto.category_id or product.category_id,
         )
         updated_product = await self._updater.update(product_to_update)
         await self._trx_manager.commit()
@@ -59,6 +60,7 @@ class UpdateProductInteractor:
                 ingredients=updated_product.ingredients,
                 macros=updated_product.macros,
                 image_url=updated_product.image_url,
+                category_title=updated_product.category_title
             )
             if updated_product
             else None

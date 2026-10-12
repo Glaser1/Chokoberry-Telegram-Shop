@@ -54,6 +54,13 @@ class RedisConfig(BaseModel):
     password: SecretStr = Field(default=SecretStr("password"))
 
 
+class AuthConfig(BaseModel):
+    dev_bypass_enabled: bool = False
+    dev_tg_user_id_header: str = "X-Dev-Tg-User-Id"
+    dev_tg_first_name_header: str = "X-Dev-Tg-First-Name"
+    dev_tg_username_header: str = "X-Dev-Tg-Username"
+
+
 class AppConfig(BaseModel):
     host: str = "0.0.0.0"
     port: int = 8000
@@ -66,6 +73,7 @@ class Config(BaseSettings):
     tg: TelegramBotConfig = TelegramBotConfig()
     s3: S3Config = S3Config()
     redis: RedisConfig = RedisConfig()
+    auth: AuthConfig = AuthConfig()
     admin_ids: list[int] | None = None
     app: AppConfig = AppConfig()
 

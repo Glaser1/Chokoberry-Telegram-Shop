@@ -11,6 +11,7 @@ from src.domain.entities import (
     Product,
     TgUser,
     UploadedImage,
+    Category,
 )
 
 
@@ -54,6 +55,8 @@ class ProductsReader(Protocol):
 class ProductReader(Protocol):
     @abstractmethod
     async def get_by_id(self, product_id: int) -> Product | None: ...
+
+
 class ProductUpdater(Protocol):
     @abstractmethod
     async def update(self, product: Product) -> Product | None: ...
@@ -125,3 +128,13 @@ class S3ImageSaver(Protocol):
 class OrderCreatedNotifier(Protocol):
     @abstractmethod
     async def notify(self, order: Order) -> None: ...
+
+
+class CategorySaver(Protocol):
+    @abstractmethod
+    async def save(self, category: Category) -> Category: ...
+
+
+class CategoriesReader(Protocol):
+    @abstractmethod
+    async def get(self) -> list[Category]: ...

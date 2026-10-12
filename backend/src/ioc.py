@@ -26,6 +26,7 @@ from src.application.interactors import (
     SetOrderPaymentMethodInteractor,
     SetOrderStatusInteractor,
     UpdateOrderStatusInteractor,
+    CreateCategoryInteractor,
 )
 from src.config import Config
 from src.infrastructure.db import new_async_session_maker, new_engine
@@ -35,6 +36,7 @@ from src.infrastructure.gateways import (
     ProductGateway,
     S3StorageGateway,
     UserGateway,
+    CategoryGateway,
 )
 from src.infrastructure.services import (
     TelegramInitDataExpiredError,
@@ -44,7 +46,7 @@ from src.infrastructure.services import (
     TelegramOrderCreatedNotifier,
 )
 
-telegram_authentication_schema = HTTPBearer()
+telegram_authentication_schema = HTTPBearer(auto_error=False)
 
 
 class AppProvider(Provider):
@@ -127,6 +129,14 @@ class AppProvider(Provider):
         scope=Scope.REQUEST,
         provides=AnyOf[interfaces.OrderCreatedNotifier],
     )
+    category_gateway = provide(
+        source=CategoryGateway,
+        scope=Scope.REQUEST,
+        provides=AnyOf[
+            # interfaces.CategoriesReader,
+            interfaces.CategorySaver,
+        ],
+    )
 
     get_user_interactor = provide(source=GetUserInteractor, scope=Scope.REQUEST)
     authenticate_telegram_user_interactor = provide(source=AuthenticateTelegramUserInteractor, scope=Scope.REQUEST)
@@ -152,6 +162,9 @@ class AppProvider(Provider):
     set_order_status_interactor = provide(source=SetOrderStatusInteractor, scope=Scope.REQUEST)
     set_order_payment_method_interactor = provide(source=SetOrderPaymentMethodInteractor, scope=Scope.REQUEST)
 
+    create_category_interactor = provide(source=CreateCategoryInteractor, scope=Scope.REQUEST)
+    # get_categories_interactor = provide(source=GetCategoriesInteractor, scope=Scope.REQUEST)
+
     @provide(scope=Scope.REQUEST)
     async def get_telegram_init_data_validator(
         self,
@@ -170,9 +183,34 @@ class AppProvider(Provider):
     @provide(scope=Scope.REQUEST)
     async def validate_telegram_init_data(
         self,
+        request: Request,
+        config: Config,
         telegram_init_data_validator: TelegramInitDataValidator,
         auth_cred: HTTPAuthorizationCredentials,
     ) -> WebAppUser:
+        if auth_cred is None:
+            dev_user_id = request.headers.get(config.auth.dev_tg_user_id_header)
+
+            if config.auth.dev_bypass_enabled and dev_user_id:
+                try:
+                    tg_user_id = int(dev_user_id)
+                except ValueError:
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail="Dev Telegram user id must be an integer",
+                    )
+
+                return WebAppUser(
+                    id=tg_user_id,
+                    first_name=request.headers.get(config.auth.dev_tg_first_name_header, "Dev Admin"),
+                    username=request.headers.get(config.auth.dev_tg_username_header),
+                )
+
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Not authenticated",
+            )
+
         try:
             return telegram_init_data_validator.validate(auth_cred.credentials)
 

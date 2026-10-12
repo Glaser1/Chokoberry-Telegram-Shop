@@ -7,10 +7,18 @@ from dishka import FromDishka
 from pydantic import ValidationError
 
 from src.application.dto import CreateProduct, UploadedImage
-from src.application.interactors import CreateProductInteractor
+from src.application.interactors import CreateProductInteractor, GetCategoriesInteractor
 from src.application.schemas import ProductSave
-from src.bot.constants import CREATE_PRODUCT_ACTION
+from src.bot.callbacks import CategorySelectCallback
+from src.bot.constants import (
+    CHOOSE_CATEGORY_ACTION,
+    CREATE_PRODUCT_ACTION,
+    DESCRIPTION_MAX_LENGTH,
+    INGREDIENTS_MAX_LENGTH,
+    PRODUCT_MAX_NAME_LENGTH,
+)
 from src.bot.keyboards import (
+    build_categories_list_button,
     build_check_input_product_data_keyboard,
     build_product_creation_cancellation_button,
     build_return_to_main_menu,
@@ -64,8 +72,8 @@ async def capture_name(
         await message.answer("Название нужно отправить текстом.")
         return
 
-    if len(name) > 80:
-        await message.answer("Название должно быть не длинее 80 символов.")
+    if len(name) > PRODUCT_MAX_NAME_LENGTH:
+        await message.answer(f"Название должно быть не длинее {PRODUCT_MAX_NAME_LENGTH} символов.")
         return
 
     await state.update_data(name=name)
@@ -89,8 +97,8 @@ async def capture_description(
 
     if description and description.strip():
         description = description.strip()
-        if len(description) > 255:
-            await message.answer("Описание должно быть не длинее 255 символов.")
+        if len(description) > DESCRIPTION_MAX_LENGTH:
+            await message.answer(f"Описание должно быть не длинее {DESCRIPTION_MAX_LENGTH} символов.")
             return
     else:
         await message.answer("Описание не может быть пустым.")
@@ -153,8 +161,8 @@ async def capture_ingredients(
         return
     ingredients = ingredients.strip()
 
-    if len(ingredients) > 255:
-        await message.answer("Список ингредиентов должен быть не длинее 255 символов.")
+    if len(ingredients) > INGREDIENTS_MAX_LENGTH:
+        await message.answer(f"Список ингредиентов должен быть не длинее {INGREDIENTS_MAX_LENGTH} символов.")
         return
 
     await state.update_data(ingredients=ingredients)
@@ -280,6 +288,7 @@ async def capture_kcal(
     message: types.Message,
     config: FromDishka[Config],
     bot: FromDishka[Bot],
+    interactor: FromDishka[GetCategoriesInteractor],
     state: FSMContext,
 ):
     kcal = message.text.strip()
@@ -293,8 +302,30 @@ async def capture_kcal(
         return
 
     await state.update_data(kcal=kcal)
+
+    categories = await interactor()
     async with ChatActionSender.typing(bot=bot, chat_id=message.chat.id):
         await message.answer(
+            "Выберите категорию товара:",
+            reply_markup=build_categories_list_button(categories),
+        )
+    await state.set_state(ProductForm.category_id)
+
+
+@admin_products.callback_query(
+    CategorySelectCallback.filter(F.action == CHOOSE_CATEGORY_ACTION), ProductForm.category_id
+)
+@admin_required
+async def capture_category(
+    callback: types.CallbackQuery,
+    config: FromDishka[Config],
+    callback_data: CategorySelectCallback,
+    bot: FromDishka[Bot],
+    state: FSMContext,
+):
+    await state.update_data(category_id=callback_data.category_id)
+    async with ChatActionSender.typing(bot=bot, chat_id=callback.message.chat.id):
+        await callback.message.answer(
             "Приложите изображение товара (файлом, без сжатия):",
             reply_markup=build_product_creation_cancellation_button(),
         )
@@ -378,6 +409,7 @@ async def check_state(
     product_data = {
         "name": product_form_data.get("name"),
         "description": product_form_data.get("description"),
+        "category_id": product_form_data.get("category_id"),
         "price": product_form_data.get("price"),
         "ingredients": product_form_data.get("ingredients"),
         "weight": f"{product_form_data.get('weight')}g",
@@ -401,8 +433,9 @@ async def check_state(
         return
 
     product_dto = CreateProduct(
-        description=payload.description,
         name=payload.name,
+        description=payload.description,
+        category_id=payload.category_id,
         weight=payload.weight,
         price=payload.price,
         ingredients=payload.ingredients,
@@ -436,7 +469,7 @@ async def check_state(
     try:
         await interactor(dto=product_dto)
     except Exception as err:
-        logger.warning("Error saving product error=%s", err)
+        logger.warning("Error saving product: %s", err)
         await callback.message.edit_text(
             "Сохранение товара в данный момент невозможно. Попробуйте попытку позже",
             reply_markup=build_return_to_main_menu(),

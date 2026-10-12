@@ -23,3 +23,8 @@ class ProductsListCallback(CallbackData, prefix="products"):
 class UpdateProductCallback(CallbackData, prefix="prod"):
     id: int | None
     action: str
+
+
+class CategorySelectCallback(CallbackData, prefix="category"):
+    category_id: int
+    action: str
