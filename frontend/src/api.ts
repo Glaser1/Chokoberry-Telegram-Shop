@@ -16,6 +16,12 @@ export type Product = {
   image?: string | null;
   weight: string;
   macros: Record<string, unknown> | null;
+  category_id?: number | null;
+  category_title?: string | null;
+  category?: {
+    id: number;
+    title: string;
+  } | null;
 };
 
 export type CartItem = {

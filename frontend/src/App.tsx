@@ -50,6 +50,13 @@ const STORE_CLOSE_HOUR = 22;
 
 type AppPage = "catalog" | "product" | "checkout" | "order";
 
+type ProductCategoryGroup = {
+  key: string;
+  title: string;
+  products: Product[];
+  isUncategorized: boolean;
+};
+
 const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: "Наличными",
   bank_transfer: "Банковский перевод",
@@ -66,6 +73,55 @@ function formatPrice(value: number): string {
 
 function getProductImage(product: Product): string {
   return getProductImageSrc(product) ?? fallbackImages[product.id % fallbackImages.length];
+}
+
+function getProductCategoryTitle(product: Product): string {
+  if (product.category?.title) {
+    return product.category.title;
+  }
+
+  if (product.category_title) {
+    return product.category_title;
+  }
+
+  if (product.category_id != null) {
+    return `Категория #${product.category_id}`;
+  }
+
+  return "Без категории";
+}
+
+function groupProductsByCategory(products: Product[]): ProductCategoryGroup[] {
+  const groups = new Map<string, ProductCategoryGroup>();
+
+  for (const product of products) {
+    const categoryId = product.category_id ?? product.category?.id ?? null;
+    const isUncategorized = categoryId === null;
+    const key = isUncategorized ? "uncategorized" : `category-${categoryId}`;
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        title: getProductCategoryTitle(product),
+        products: [],
+        isUncategorized,
+      });
+    }
+
+    groups.get(key)?.products.push(product);
+  }
+
+  return Array.from(groups.values()).sort((firstGroup, secondGroup) => {
+    if (firstGroup.isUncategorized !== secondGroup.isUncategorized) {
+      return firstGroup.isUncategorized ? 1 : -1;
+    }
+
+    return firstGroup.title.localeCompare(secondGroup.title, "ru");
+  });
+}
+
+function getCategorySectionId(categoryKey: string): string {
+  return `catalog-${categoryKey}`;
 }
 
 function isOrderConfirmed(status: string): boolean {
@@ -244,6 +300,8 @@ export function App() {
     () => new Map(products.map((product) => [product.id, product])),
     [products],
   );
+
+  const productCategoryGroups = useMemo(() => groupProductsByCategory(products), [products]);
 
   const selectedProduct = selectedProductId ? productsById.get(selectedProductId) : undefined;
 
@@ -492,6 +550,13 @@ export function App() {
     await handleAddToCart(selectedProduct.id, selectedAmount);
   }
 
+  function handleScrollToCategory(categoryKey: string) {
+    document.getElementById(getCategorySectionId(categoryKey))?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }
+
   function handleOpenProduct(productId: number) {
     catalogScrollYRef.current = window.scrollY;
     setSelectedProductId(productId);
@@ -713,50 +778,91 @@ export function App() {
             <Sparkles size={22} aria-hidden="true" />
           </section>
 
+          {!isProductsLoading && productCategoryGroups.length > 1 && (
+            <nav className="category-jump-nav" aria-label="Категории товаров">
+              {productCategoryGroups.map((group) => (
+                <button
+                  type="button"
+                  key={group.key}
+                  onClick={() => handleScrollToCategory(group.key)}
+                >
+                  <span>{group.title}</span>
+                  <strong>{group.products.length}</strong>
+                </button>
+              ))}
+            </nav>
+          )}
+
           <section className="catalog" aria-label="Product catalog">
-            {isProductsLoading &&
-              [1, 2, 3].map((item) => <div className="product-card skeleton" key={item} />)}
+            {isProductsLoading && (
+              <div className="catalog-grid" aria-hidden="true">
+                {[1, 2, 3, 4].map((item) => <div className="product-card skeleton" key={item} />)}
+              </div>
+            )}
+
+            {!isProductsLoading && productCategoryGroups.length === 0 && (
+              <div className="empty-catalog">
+                <strong>Витрина пока пустая</strong>
+                <span>Здесь появятся ягоды и фрукты в шоколаде.</span>
+              </div>
+            )}
 
             {!isProductsLoading &&
-              products.map((product) => (
-                <article
-                  className="product-card"
-                  key={product.id}
+              productCategoryGroups.map((group) => (
+                <section
+                  className="catalog-category"
+                  id={getCategorySectionId(group.key)}
+                  key={group.key}
+                  aria-label={group.title}
                 >
-                  <img src={getProductImage(product)} alt={product.name} />
-                  <div className="product-content">
-                    <div className="tag-row">
-                      <span>{product.weight}</span>
-                      <span>{product.ingredients}</span>
-                    </div>
-                    <h3>{product.name}</h3>
-                    <p>{product.description}</p>
-                    <div className="product-footer">
-                      <strong>{formatPrice(product.price)} ₽</strong>
-                      <div className="product-card-actions">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenProduct(product.id)}
-                          aria-label={`Открыть ${product.name}`}
-                        >
-                          <Maximize2 size={18} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAddToCart(product.id)}
-                          disabled={pendingProductId === product.id}
-                          aria-label={`Добавить ${product.name} в корзину`}
-                        >
-                          {pendingProductId === product.id ? (
-                            <LoaderCircle size={18} aria-hidden="true" />
-                          ) : (
-                            <Plus size={18} aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
+                  <div className="catalog-category-header">
+                    <h3>{group.title}</h3>
+                    <span>{group.products.length} шт.</span>
                   </div>
-                </article>
+
+                  <div className="catalog-grid">
+                    {group.products.map((product) => (
+                      <article
+                        className="product-card"
+                        key={product.id}
+                      >
+                        <img src={getProductImage(product)} alt={product.name} />
+                        <div className="product-content">
+                          <div className="tag-row">
+                            <span>{product.weight}</span>
+                            <span>{product.ingredients}</span>
+                          </div>
+                          <h3>{product.name}</h3>
+                          <p>{product.description}</p>
+                          <div className="product-footer">
+                            <strong>{formatPrice(product.price)} ₽</strong>
+                            <div className="product-card-actions">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenProduct(product.id)}
+                                aria-label={`Открыть ${product.name}`}
+                              >
+                                <Maximize2 size={18} aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAddToCart(product.id)}
+                                disabled={pendingProductId === product.id}
+                                aria-label={`Добавить ${product.name} в корзину`}
+                              >
+                                {pendingProductId === product.id ? (
+                                  <LoaderCircle size={18} aria-hidden="true" />
+                                ) : (
+                                  <Plus size={18} aria-hidden="true" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
               ))}
           </section>
         </>
