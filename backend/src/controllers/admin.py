@@ -123,11 +123,10 @@ async def update_order_status(
     response_model=ProductRead,
     status_code=status.HTTP_200_OK,
 )
-# @admin_required
+@admin_required
 async def create_product(
     interactor: FromDishka[CreateProductInteractor],
     config: FromDishka[Config],
-    init_data: FromDishka[WebAppUser],
     image_file: UploadFile,
     product_data: str = Form(...),
 ) -> Product:
@@ -137,9 +136,7 @@ async def create_product(
     try:
         payload = ProductSave.model_validate_json(product_data)
     except ValidationError as err:
-        raise HTTPException(
-            status_code=422, detail=f"Product input data validation error: {err}"
-        )
+        raise HTTPException(status_code=422, detail=f"Product input data validation error: {err}")
 
     image_dto = UploadedImage(
         filename=image_file.filename,
@@ -154,6 +151,7 @@ async def create_product(
         ingredients=payload.ingredients,
         macros=payload.macros.model_dump(),
         image=image_dto,
+        category_id=payload.category_id,
     )
 
     try:
