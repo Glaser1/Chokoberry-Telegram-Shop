@@ -899,6 +899,30 @@ export function App() {
             <strong>{formatPrice(selectedProduct.price)} ₽</strong>
           </div>
 
+          {selectedProduct.macros && (
+            <section className="product-macros" aria-labelledby="product-macros-title">
+              <h3 id="product-macros-title">КБЖУ</h3>
+              <dl>
+                <div>
+                  <dt>Калории</dt>
+                  <dd>{selectedProduct.macros.kcal} ккал</dd>
+                </div>
+                <div>
+                  <dt>Белки</dt>
+                  <dd>{selectedProduct.macros.protein}</dd>
+                </div>
+                <div>
+                  <dt>Жиры</dt>
+                  <dd>{selectedProduct.macros.fat}</dd>
+                </div>
+                <div>
+                  <dt>Углеводы</dt>
+                  <dd>{selectedProduct.macros.carbs}</dd>
+                </div>
+              </dl>
+            </section>
+          )}
+
           <form className="add-form" onSubmit={handleAddSelectedProduct}>
             <div className="amount-control" aria-label="Количество">
               <button

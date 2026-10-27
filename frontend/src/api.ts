@@ -6,6 +6,13 @@ export type AuthUser = {
   phone: string | null;
 };
 
+export type ProductMacros = {
+  fat: string;
+  carbs: string;
+  protein: string;
+  kcal: string;
+};
+
 export type Product = {
   id: number;
   name: string;
@@ -15,7 +22,7 @@ export type Product = {
   image_url: string | null;
   image?: string | null;
   weight: string;
-  macros: Record<string, unknown> | null;
+  macros: ProductMacros | null;
   category_id?: number | null;
   category_title?: string | null;
   category?: {
