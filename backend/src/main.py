@@ -15,13 +15,7 @@ from sqlalchemy.sql import text
 
 from src.bot import create_bot
 from src.config import Config, S3Config, config
-from src.controllers import (
-    admin_router,
-    auth_router,
-    carts_router,
-    orders_router,
-    products_router,
-)
+from src.controllers import api_router
 from src.infrastructure import logger
 from src.ioc import AppProvider
 
@@ -53,15 +47,8 @@ class DBReady(BaseModel):
 
 
 app = FastAPI(lifespan=lifespan)
-
 app.mount("/static", StaticFiles(directory="static"), name="static")
-
-
-app.include_router(auth_router, prefix="/api")
-app.include_router(products_router, prefix="/api")
-app.include_router(carts_router, prefix="/api")
-app.include_router(orders_router, prefix="/api")
-app.include_router(admin_router, prefix="/api")
+app.include_router(api_router)
 
 bot, dp = create_bot(config)
 
