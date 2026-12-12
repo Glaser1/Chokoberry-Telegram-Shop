@@ -31,8 +31,6 @@ services:
       POSTGRES_USER: ${DB__PG__USER}
       POSTGRES_PASSWORD: ${DB__PG__PASSWORD}
       POSTGRES_DB: ${DB__PG__NAME}
-    ports:
-      - "${DB__PG__PORT}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -41,8 +39,6 @@ services:
     container_name: redis_fast
     restart: always
     env_file: .env
-    ports:
-      - "${REDIS__PORT}:6379"
     command: redis-server --requirepass ${REDIS__PASSWORD} --appendonly yes
     volumes:
       - redis_data:/data
